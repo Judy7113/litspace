@@ -1016,6 +1016,30 @@ function spotArt(kind) {
   }
   return `<svg class="spot-art" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1">${g}</svg>`;
 }
+function agoText(t) {
+  if (!t) return ''; const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前'; const h = Math.round(m / 60); if (h < 24) return h + ' 小時前';
+  const dd = Math.round(h / 24); return dd < 30 ? dd + ' 天前' : new Date(t).toLocaleDateString(LOC);
+}
+function heroCard(d, book, project) {
+  const h = d.getHours(); const hi = h < 5 ? '晚安' : h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
+  const m = me(); const nm = m.guest && !S.profile.name ? '' : m.name;
+  let cont;
+  if (book) {
+    const e = entry(book.id); const pg = +e.readPage || 0, tot = +e.readTotal || 0;
+    const pct = Math.round(100 * (e.prog || (pg && tot ? pg / tot : 0)));
+    const where = pg ? '上次讀到第 ' + pg + (tot ? ' / ' + tot : '') + ' 頁' : '還沒開始讀';
+    cont = `<a class="hero-cont" href="#/${hasPdf(book.id) ? 'read' : 'article'}/${esc(book.id)}">
+      <span class="hc-ic">${icon('read')}</span>
+      <span class="hc-t"><small>繼續閱讀 · ${where}${pct ? ' · 已讀 ' + pct + '%' : ''}${e.lastRead ? ' · ' + agoText(e.lastRead) : ''}</small>
+        <b data-noi18n>${esc(mainTitle(book))}</b>
+        <em><span class="jn" translate="no">${esc(book.ja || book.j || '')}</span>${book.y ? ' · ' + esc(book.y) : ''}${hasPdf(book.id) ? ' · PDF' : ''}</em>
+        ${pct ? `<span class="hc-bar"><i style="width:${pct}%"></i></span>` : ''}</span>
+      <span class="hc-go">${icon('arrow')}</span></a>`;
+  } else cont = `<a class="hero-btn" href="#/library">${icon('book')}<span>開始閱讀</span></a>`;
+  const proj = project ? `<a class="hero-proj" href="#/project/${esc(project.id)}">${icon('folder')}<span>最近的專案：<b>${esc(project.name)}</b></span></a>` : '';
+  return `<section class="hero"><div class="hero-in"><h2>${hi}${nm ? '，' + esc(nm) : ''}</h2>${cont}${proj}</div><img class="hero-art" src="artwork/litspace-hero.webp" alt="" aria-hidden="true"></section>`;
+}
 function pageToday() {
   const d = new Date();
   const date = d.toLocaleDateString(LOC, { month: 'long', day: 'numeric', weekday: 'long' });
@@ -1054,12 +1078,12 @@ function pageToday() {
     <form data-form="quick-find" role="search">${icon('search')}<input type="search" placeholder="搜尋文獻、作者或 DOI" name="query" aria-label="搜尋文獻、作者或 DOI" maxlength="500" required><button type="submit" aria-label="搜尋">${icon('arrow')}</button></form>
     <button class="meet-home" data-meet="open" aria-label="開會議">${icon('video')}<span>開會議</span></button>
     <a class="avatar" href="#/account" aria-label="我的帳號">${avatar(me().avatar,39)}</a></div>
-    ${resume || recent ? `<div class="resume-bar">${resume || ''}${recent || ''}</div>` : ''}
+    ${heroCard(d, currentBook, project)}
+    ${group('為你推薦','#/foryou',recommend)}
     ${watchStrip()}
     <div class="spot-pair">${topic('creativity','creative','人機協作創意','探索 AI 如何影響創作')}${topic('patent','patent','專利與知識圖譜','發掘新技術機會')}</div>
     <section class="topic-rail"><div class="discover-title"><h3>熱門主題</h3><a href="#/categories">所有分類 ${icon('arrow')}</a></div>
     <div class="topic-links">${[['agent','AI Agent'],['genai','生成式 AI'],['theory','AI 理論'],['decision','AI 決策'],['ethics','AI 倫理'],['token','數位金融']].map(([k,title],i)=>`<a href="#/category/${k}"><img class="tp-img" src="artwork/topic-${k}.svg" alt="" width="48" height="48"><span>${title}</span></a>`).join('')}</div></section>
-    ${group('為你推薦','#/foryou',recommend)}
     ${group('本週新文獻','#/charts?tab=week',weekly,WK.updated?'更新於 '+WK.updated:'')}
     ${!fy.hasI ? `<div class="tune-row">${icon('star')}<span>想看更貼近你研究的文獻？</span><button class="btn soft" data-action="int-open">選擇研究興趣</button></div>`:''}
     ${group('IS 期刊精選','#/search?top=1',hits)}
@@ -2556,7 +2580,7 @@ function rdProg() {
 }
 function rdSetPage(p) {
   RD.cur = p; const el = $('#rdPg'); if (el) el.textContent = `${p} / ${RD.n} 頁`;
-  const e = S.lib[RD.id]; if (e && e.readPage !== p) { e.readPage = p; e.lastRead=Date.now(); if (e.status === 'want' || !e.status) e.status = 'reading'; clearTimeout(RD.st); RD.st = setTimeout(saveState, 800); }
+  const e = S.lib[RD.id]; if (e && RD.n) e.readTotal = RD.n; if (e && e.readPage !== p) { e.readPage = p; e.lastRead=Date.now(); if (e.status === 'want' || !e.status) e.status = 'reading'; clearTimeout(RD.st); RD.st = setTimeout(saveState, 800); }
 }
 // 原文頁面上疊一層透明文字，才能框選、引用、翻譯
 async function textLayer(page, vp, el) {
