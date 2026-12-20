@@ -7,7 +7,7 @@ const labels = ['麥克風','鏡頭','螢幕'];
 const tokenRE = /^[a-f0-9]{32}$/;
 const peerRE = /^lit[a-f0-9]{32}$/;
 const REACTS = ['👍','👏','😂','❤️','🎉','🤔'];
-const STICKERS = ['👍','👏','😂','❤️','🎉','🤔','🙌','👀','💡','📚','✅','☕','🔥','🥳','🙏','😮'];
+const STICKERS = ["🎉|太棒了！","💯|完美引用","📈|顯著了！p<.05","😵|p 值不顯著…","🧪|實驗成功","💡|靈感來了","📚|讀到天荒地老","🍵|茶（查）文獻中","🌽|玉（遇）見好文獻","🐳|鯨（驚）喜！","🐮|你真牛","🦑|魷（有）問題問我","🦆|鴨力山大","🍑|桃（逃）不過 deadline","🐝|蜂（瘋）狂趕稿","🐑|羊（佯）裝很懂","🍋|檸檬了，好想中稿","☕|咖啡因續命中","🦉|熬夜貓頭鷹","🐢|進度龜速中","🧠|腦袋當機","🤔|這有文獻嗎？","📊|數據會說話","🙏|求老師手下留情","🫡|遵命，教授","👀|我看看","✅|收到！","🎓|畢業在望"];
 const hex = a => Array.from(new Uint8Array(a), b=>b.toString(16).padStart(2,'0')).join('');
 const random = () => hex(crypto.getRandomValues(new Uint8Array(16)));
 const bytes = v => new TextEncoder().encode(v);
@@ -386,7 +386,7 @@ class Room {
       p.innerHTML=head('參與者')+(req?'<div class="mp-sec">等候加入</div><ul class="mp-list">'+req+'</ul>':'')+'<div class="mp-sec">會議中 · '+Math.max(1,this.people.length)+' 人</div><ul class="mp-list">'+ppl+'</ul>';
     } else {
       p.innerHTML=head('聊天')+'<div class="mp-chat" aria-live="polite">'+(this.chat.length?'':'<p class="mp-empty">訊息只有會議中的人看得到，離開會議後就會消失。</p>')+'</div>'+
-        '<div class="mp-stickers" hidden>'+STICKERS.map(s=>'<button data-meet="sticker" data-who="'+s+'" aria-label="貼圖 '+s+'">'+s+'</button>').join('')+'</div>'+
+        '<div class="mp-stickers" hidden>'+STICKERS.map(s=>{const [e,t]=s.split('|');return '<button data-meet="sticker" data-who="'+esc(s)+'" aria-label="貼圖：'+esc(t)+'"><span>'+e+'</span><small>'+esc(t)+'</small></button>';}).join('')+'</div>'+
         '<form class="mp-send" id="mt-chat"><button type="button" class="mt-ico" data-meet="stickers" aria-label="貼圖" title="貼圖">'+glyph('smile')+'</button><input name="text" maxlength="500" autocomplete="off" placeholder="傳送訊息給所有人" aria-label="訊息"><button class="mt-ico send" aria-label="送出">'+glyph('send')+'</button></form>';
       const list=p.querySelector('.mp-chat');this.chat.forEach(m=>list.insertAdjacentHTML('beforeend',this.chatRow(m)));list.scrollTop=list.scrollHeight;
     }
@@ -394,7 +394,7 @@ class Room {
   chatRow(m) {
     const esc=services.esc,d=new Date(m.t);
     const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-    return '<div class="cm'+(m.from===this.id?' mine':'')+'"><span class="cm-av">'+face(m.av,28)+'</span><div class="cm-b"><div class="cm-h"><b>'+esc(m.from===this.id?'你':m.name)+'</b><small>'+t+'</small></div>'+(m.sticker?'<div class="cm-st">'+m.sticker+'</div>':'<p>'+esc(m.text)+'</p>')+'</div></div>';
+    return '<div class="cm'+(m.from===this.id?' mine':'')+'"><span class="cm-av">'+face(m.av,28)+'</span><div class="cm-b"><div class="cm-h"><b>'+esc(m.from===this.id?'你':m.name)+'</b><small>'+t+'</small></div>'+(m.sticker?'<div class="cm-st"><span>'+m.sticker.split('|')[0]+'</span><b>'+esc(m.sticker.split('|')[1])+'</b></div>':'<p>'+esc(m.text)+'</p>')+'</div></div>';
   }
   clean(m,from,name,av) {
     const base={type:m.type,from,name:validName(name),av:clampAv(av),t:Date.now()};
@@ -426,7 +426,7 @@ class Room {
       this.unread++;this.renderPanel();
       const box=this.box.querySelector('.mt-toasts');const el=document.createElement('button');
       el.className='mt-toast';el.dataset.meet='panel';el.dataset.who='chat';
-      el.innerHTML='<b></b><span></span>';el.querySelector('b').textContent=m.name;el.querySelector('span').textContent=m.sticker||m.text;
+      el.innerHTML='<b></b><span></span>';el.querySelector('b').textContent=m.name;el.querySelector('span').textContent=m.sticker?m.sticker.replace('|',' '):m.text;
       box.append(el);while(box.children.length>3)box.firstChild.remove();
       this.later(()=>el.remove(),5000);
     }

@@ -1,5 +1,5 @@
 // LitSearch 離線快取：網站本體先用快取、背景更新；外部服務（翻譯、OpenAlex、出版社）不快取
-const VER = 'litsearch-v66';
+const VER = 'litsearch-v67';
 const SHELL = ['./', 'index.html', 'styles.css', 'meeting.css', 'meeting.js', 'vendor/peerjs.min.js', 'app.js', 'data.js', 'weekly.js', 'references.js', 'firebase-config.js',
   'artwork/topic-agent.svg', 'artwork/topic-genai.svg', 'artwork/topic-theory.svg', 'artwork/topic-decision.svg', 'artwork/topic-ethics.svg', 'artwork/topic-token.svg',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png',

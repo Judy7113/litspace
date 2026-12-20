@@ -210,3 +210,14 @@
 #lsCall .mt-right .mt-ico { transition:background .15s,color .15s }
 #lsCall .mt-right .mt-ico.on { color:#fff; background:linear-gradient(135deg,#4f8bff,#9b5cff) }
 #lsCall .mt-ico i { background:linear-gradient(135deg,#ff6fb5,#ff9a5a); color:#fff }
+
+/* 文字貼圖 */
+#lsCall .mp-stickers { grid-template-columns:repeat(3,1fr); gap:6px; max-height:260px; overflow:auto; padding:8px }
+#lsCall .mp-stickers button { aspect-ratio:auto; display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 4px 7px; border-radius:12px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.06); transition:transform .12s }
+#lsCall .mp-stickers button:hover { transform:translateY(-2px) rotate(-2deg); background:#fff }
+#lsCall .mp-stickers button span { font-size:28px; line-height:1.1 }
+#lsCall .mp-stickers button small { font-size:11px; color:#3c4043; line-height:1.25; text-align:center }
+#lsCall .cm-st { display:inline-flex; flex-direction:column; align-items:center; gap:4px; margin-top:4px; padding:10px 14px 9px; border-radius:16px; background:linear-gradient(135deg,#fff1f8,#eef2ff); border:2px solid #fff; box-shadow:0 6px 16px -8px rgba(120,90,255,.45); transform:rotate(-2deg); font-size:inherit; line-height:1.2 }
+#lsCall .cm.mine .cm-st { transform:rotate(2deg); background:linear-gradient(135deg,#eaf6ff,#f3ecff) }
+#lsCall .cm-st span { font-size:42px; line-height:1 }
+#lsCall .cm-st b { font-size:13px; color:#4a3fb5; font-weight:700 }
