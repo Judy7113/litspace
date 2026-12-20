@@ -1164,3 +1164,20 @@ textarea.draft { min-height:42vh; font-size:14px }
 .spot strong { color:#2a1f5c }
 .spot.patent strong { color:#0b3a66 }
 .topic-links .tp-img { box-shadow:0 8px 18px -6px rgba(90,60,200,.35) }
+
+/* ===== 側欄「閱讀與整理」：不加框，淺藍紫漸層圖示＋光暈 ===== */
+.side-nav .nav-group.mine { background:none; padding:0 0 6px; margin:0 0 2px; gap:2px; position:relative }
+.side-nav .nav-group.mine::after { content:""; position:absolute; left:13px; right:13px; bottom:0; height:1px; background:linear-gradient(90deg,rgba(140,120,255,.35),rgba(140,120,255,0)) }
+.side-nav .nav-group.mine .sec.first { background:linear-gradient(90deg,#7b6cff,#b47cff 60%,#ff8fc8); -webkit-background-clip:text; background-clip:text; color:transparent; font-weight:700 }
+.side-nav .nav-group.mine .nav-item { position:relative; font-weight:600; color:var(--text) }
+.side-nav .nav-group.mine .nav-item .i { width:30px; height:30px; padding:6px; margin:-6px 0 -6px -4px; border-radius:10px; color:#fff; flex:none; box-shadow:0 6px 14px -7px rgba(120,90,255,.75) }
+.side-nav .nav-group.mine .nav-item:nth-of-type(1) .i { background:linear-gradient(135deg,#a99bff,#7b6cff) }
+.side-nav .nav-group.mine .nav-item:nth-of-type(2) .i { background:linear-gradient(135deg,#9fb4ff,#8a7bff) }
+.side-nav .nav-group.mine .nav-item:nth-of-type(3) .i { background:linear-gradient(135deg,#d6a4ff,#9b7bff) }
+.side-nav .nav-group.mine .nav-item:hover { background:linear-gradient(90deg,rgba(150,130,255,.12),rgba(150,130,255,0) 85%) }
+.side-nav .nav-group.mine .nav-item.on { color:#5b4bd6; background:linear-gradient(90deg,rgba(150,130,255,.2),rgba(190,150,255,.06) 70%,rgba(190,150,255,0)) }
+.side-nav .nav-group.mine .nav-item.on::before { content:""; position:absolute; left:-2px; top:50%; width:4px; height:20px; margin-top:-10px; border-radius:4px; background:linear-gradient(180deg,#9b8cff,#c08bff) }
+.side-nav .nav-group.mine .nav-item.on .i { color:#fff }
+.side-nav .nav-group.mine .nav-item .cnt { min-width:22px; padding:1px 7px; border-radius:999px; text-align:center; color:#6a5ae0; background:rgba(150,130,255,.14); font-weight:600 }
+:root.dark .side-nav .nav-group.mine .nav-item.on { color:#c9bfff; background:linear-gradient(90deg,rgba(150,130,255,.26),rgba(150,130,255,0) 80%) }
+:root.dark .side-nav .nav-group.mine .nav-item .cnt { color:#c9bfff; background:rgba(150,130,255,.2) }
