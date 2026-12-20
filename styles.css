@@ -1196,3 +1196,16 @@ textarea.draft { min-height:42vh; font-size:14px }
   .topbar:not(.scrolled):not(.force) .mob-brand { display:flex; margin-right:auto }
   .topbar:not(.scrolled):not(.force) .mob-brand + .top-title { display:none }
 }
+
+/* ===== 推薦依據：淺藍紫 ===== */
+.fy-head { background:linear-gradient(135deg,#f3f0ff 0%,#eef2ff 55%,#fbf0fb 100%); border:1px solid rgba(150,130,255,.16) }
+:root.dark .fy-head { background:linear-gradient(135deg,rgba(150,130,255,.14),rgba(110,140,255,.08) 55%,rgba(255,140,210,.08)); border-color:rgba(150,130,255,.2) }
+.fy-head .btn.soft { color:#6a5ae0; background:rgba(150,130,255,.14) }
+.fy-head .btn.soft:hover { background:rgba(150,130,255,.22) }
+.fy-row { display:flex; flex-direction:column; gap:7px }
+.fy-row small { font-size:12px; font-weight:600; letter-spacing:.04em; color:#8a7fd0 }
+.fy-int { display:inline-flex; align-items:center; padding:6px 14px; border-radius:999px; font-size:14px; font-weight:600; color:#fff; background:linear-gradient(135deg,#9b8cff,#7b6cff); box-shadow:0 6px 14px -8px rgba(110,90,240,.8) }
+.fy-int:nth-child(3n+2) { background:linear-gradient(135deg,#a7b6ff,#7f8dff) }
+.fy-int:nth-child(3n) { background:linear-gradient(135deg,#d3a6ff,#a07bff) }
+.fy-tag { display:inline-flex; align-items:center; padding:5px 12px; border-radius:999px; font-size:13.5px; color:#5b4bd6; background:rgba(255,255,255,.7); box-shadow:inset 0 0 0 1px rgba(150,130,255,.22) }
+:root.dark .fy-tag { color:#c9bfff; background:rgba(255,255,255,.05) }
