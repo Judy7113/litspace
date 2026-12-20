@@ -1,6 +1,6 @@
 // LitSearch 離線快取：網站本體先用快取、背景更新；外部服務（翻譯、OpenAlex、出版社）不快取
-const VER = 'litsearch-v61';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'weekly.js', 'references.js', 'firebase-config.js',
+const VER = 'litsearch-v62';
+const SHELL = ['./', 'index.html', 'styles.css', 'meeting.css', 'meeting.js', 'vendor/peerjs.min.js', 'app.js', 'data.js', 'weekly.js', 'references.js', 'firebase-config.js',
   'artwork/topic-agent.svg', 'artwork/topic-genai.svg', 'artwork/topic-theory.svg', 'artwork/topic-decision.svg', 'artwork/topic-ethics.svg', 'artwork/topic-token.svg',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png',
   'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'];
@@ -21,9 +21,10 @@ self.addEventListener('fetch', e => {
   e.respondWith(caches.open(VER).then(async c => {
     const hit = await c.match(key);
     const net = fetch(req).then(r => { if (r.ok) c.put(key, r.clone()); return r; }).catch(() => null);
-    if (hit) { e.waitUntil(net); return hit; }
+    if (hit && req.mode !== 'navigate' && (!url.searchParams.has('v') || VER.endsWith('v'+url.searchParams.get('v')))) { e.waitUntil(net); return hit; }
     const r = await net;
     if (r) return r;
+    if (hit) return hit;
     if (req.mode === 'navigate') return (await c.match(new URL('index.html', self.registration.scope).href)) || (await c.match(self.registration.scope)) || Response.error();
     return Response.error();
   }));
