@@ -1,4 +1,4 @@
-/* LitSearch meeting room. PeerJS handles the invitation channel only.
+/* LitSpace meeting room. PeerJS handles the invitation channel only.
    Every admitted pair uses one WebRTC connection with stable audio/camera/slides slots. */
 (() => {
 'use strict';
@@ -62,7 +62,7 @@ function init(env) {
     e.preventDefault();
     const raw=e.target.elements.link.value.trim();
     const key=raw.replace(/^.*#\/meet\//,'');
-    if(!tokenRE.test(key))return env.toast('請貼上完整的 LitSearch 會議連結');
+    if(!tokenRE.test(key))return env.toast('請貼上完整的 LitSpace 會議連結');
     invite=key;env.render();
   });
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&room&&!room.box.classList.contains('mini')&&$('#sheetWrap').hidden)room.minimize(true);});

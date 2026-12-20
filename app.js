@@ -1,4 +1,4 @@
-/* LitSearch AI — 研究文獻探索
+/* LitSpace — 研究文獻探索
  * 單頁應用：資料來自 data.js；書庫存在 localStorage；PDF 與翻譯快取存在 IndexedDB。
  * 外部探索、PDF 下載與翻譯需要網路。 */
 (() => {
@@ -846,7 +846,7 @@ function authSheet(mode = 'login') {
   if (!AUTH.enabled) { go('#/account'); return; }
   ui.authMode = mode; ui.pickAv = ui.pickAv ?? S.profile.avatar ?? 0;
   const reg = mode === 'register';
-  openSheet(`<h3>${reg ? '建立帳號' : '登入 LitSearch'}</h3><p class="lead">登入後，收藏、筆記與閱讀進度會存在雲端，換電腦也看得到。</p>
+  openSheet(`<h3>${reg ? '建立帳號' : '登入 LitSpace'}</h3><p class="lead">登入後，收藏、筆記與閱讀進度會存在雲端，換電腦也看得到。</p>
     <button class="btn google" data-action="google">${'<svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h6a5.1 5.1 0 0 1-2.2 3.4v2.8h3.6c2-1.9 3.2-4.7 3.2-8.2z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.9A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 10z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4z"/></svg>'}使用 Google 帳號${reg ? '註冊' : '登入'}</button>
     <div class="or"><span>或使用 Email</span></div>
     <form class="form-grid" data-form="${mode}">
@@ -969,7 +969,7 @@ function render() {
   } catch (err) { console.error(err); title = '發生錯誤'; html = `<div class="empty">${icon('info')}<h4>頁面載入失敗</h4><p>${esc(err.message)}</p></div>`; }
   view.innerHTML = html;
   if (changed) { view.style.animation = 'none'; void view.offsetHeight; view.style.animation = ''; }
-  $('#topTitle').textContent = title; document.title = `${title} · LitSearch AI`;
+  $('#topTitle').textContent = title; document.title = `${title} · LitSpace`;
   $('#backBtn').hidden = !back; $('#topbar').classList.toggle('force', back);
   hydrateIcons(); renderNav(); renderCmpBar();
   if (changed) window.scrollTo(0, scrollPos[h] || 0);
@@ -1678,7 +1678,7 @@ function updateInstallUi() { const b = $('#installBtn'); if (b) b.hidden = !inst
 function installSection() {
   let body;
   if (isStandalone()) body = `<p class="notice">${icon('check')}<span>你正在用 App 模式開啟。沒有網路時，書庫、筆記和已存的 PDF 一樣能看。</span></p>`;
-  else if (installEvt) body = `<div class="install-card"><img src="icons/icon-192.png" alt=""><div><b>LitSearch</b><p>加到桌面或手機主畫面，全螢幕開啟；沒有網路也能看已存的書庫與 PDF。</p></div><button class="btn" data-action="install">安裝</button></div>`;
+  else if (installEvt) body = `<div class="install-card"><img src="icons/icon-192.png" alt=""><div><b>LitSpace</b><p>加到桌面或手機主畫面，全螢幕開啟；沒有網路也能看已存的書庫與 PDF。</p></div><button class="btn" data-action="install">安裝</button></div>`;
   else if (isIOS()) body = `<div class="install-card"><img src="icons/icon-192.png" alt=""><div><b>加入 iPhone／iPad 主畫面</b><p>用 Safari 開啟這個網站 → 點下方「分享」按鈕 → 選「加入主畫面」。</p></div></div>`;
   else body = `<div class="install-card"><img src="icons/icon-192.png" alt=""><div><b>加入主畫面</b><p>Android 用 Chrome：右上角選單 →「加到主畫面」或「安裝應用程式」。電腦用 Chrome／Edge：網址列右邊的安裝圖示。${location.protocol === 'file:' ? '<br>（直接雙擊 index.html 開啟時無法安裝，請用網址開啟。）' : ''}</p></div></div>`;
   return `<section class="section">${secHead('安裝成 App', '')}${body}</section>`;
@@ -2437,7 +2437,7 @@ const sw = (on, action, label) => `<button class="sw-tg ${on ? 'on' : ''}" role=
 function legalHtml() {
   const row = (k, t) => `<button class="lg-row" data-action="legal" data-v="${k}">${t}<span class="mp-chev">›</span></button>`;
   const pref = (t, sub, on, action) => `<div class="lg-pref"><div><b>${t}</b><small>${sub}</small></div>${sw(on, action, t)}</div>`;
-  return `<p class="lg-intro">LitSearch AI 把你的資料留在自己手上，只在需要時才連到外部服務。下面說明資料存在哪裡、會送到哪裡，以及使用文獻時要注意的著作權。</p>
+  return `<p class="lg-intro">LitSpace 把你的資料留在自己手上，只在需要時才連到外部服務。下面說明資料存在哪裡、會送到哪裡，以及使用文獻時要注意的著作權。</p>
   <div class="lg-rows">${row('data', '我們如何保存你的資料')}${row('ext', '哪些內容會送到外部服務')}${row('copy', '著作權與分享 PDF 的注意事項')}${row('lic', '資料來源與開放原始碼授權')}${row('note', '使用注意事項（機器翻譯與自動整理）')}</div>
   <h4 class="lg-h">偏好設定</h4>
   ${pref('使用 Google 翻譯', '比較準，但要翻譯的文字會送到 Google（忙碌時改用 MyMemory）。關閉後改用瀏覽器內建翻譯，文字不外傳，但不是每個瀏覽器都有。', S.tr !== 'builtin', 'pv-tr')}
@@ -2473,7 +2473,7 @@ const LEGAL = {
     <div><dt>Firebase</dt><dd>Google 提供的登入與雲端資料庫服務，依 Google 服務條款使用。</dd></div>
     <div><dt>翻譯服務</dt><dd>Google 翻譯、MyMemory（translated.net）、瀏覽器內建翻譯。免費翻譯介面僅供個人與學術用途。</dd></div>
     <div><dt>頭像與圖示</dt><dd>網站自行繪製的 SVG 圖案；期刊封面是依期刊名稱自動產生的色塊，不是出版社的封面圖。</dd></div>
-    <div><dt>本網站</dt><dd>LitSearch AI 原始碼放在 GitHub（github.com/Judy7113/litsearch）。</dd></div></dl>`],
+    <div><dt>本網站</dt><dd>LitSpace 原始碼放在 GitHub（github.com/Judy7113/litsearch）。</dd></div></dl>`],
   note: ['使用注意事項', `<dl class="info help-dl">
     <div><dt>機器翻譯</dt><dd>中文翻譯、外部搜尋的中文轉英文關鍵字都是機器翻譯，可能有錯（例如專有名詞），寫作前請人工確認。</dd></div>
     <div><dt>重點速讀</dt><dd>從英文摘要依句型自動擷取，規則式、不是 AI 生成，可能漏掉或誤判，請以原文為準。</dd></div>
@@ -2821,7 +2821,7 @@ function exportSheet() {
 function backupSheet() {
   openSheet(`<h3>備份與還原</h3><p class="lead">備份檔包含收藏、閱讀狀態、評分、標籤、筆記、專案、自行加入的文獻與搜尋紀錄。PDF 檔案不含在內。</p>
   <div class="opt-list">
-    <button class="opt" data-action="backup">${icon('download')}<div><b>下載備份檔</b><small>litsearch-backup-${today()}.json</small></div></button>
+    <button class="opt" data-action="backup">${icon('download')}<div><b>下載備份檔</b><small>litspace-backup-${today()}.json</small></div></button>
     <label class="opt" style="cursor:pointer">${icon('upload')}<div><b>從備份檔還原</b><small>會與目前資料合併，相同文獻以備份檔為準</small></div><input type="file" accept="application/json,.json" data-input="restore" hidden></label>
   </div>`);
 }
@@ -2914,7 +2914,7 @@ document.addEventListener('click', ev => {
     case 'matrix-results': matrixSheet(filteredVisible().res); break;
     case 'brief': meetingSheet(v,t.dataset.days || '7'); break;
     case 'brief-copy': copyText($('#brief-text').value); break;
-    case 'brief-file': download('LitSearch-Meeting-'+today()+'.md',$('#brief-text').value,'text/markdown'); break;
+    case 'brief-file': download('LitSpace-Meeting-'+today()+'.md',$('#brief-text').value,'text/markdown'); break;
     case 'watch-save': {
       openSheet(`<h3>儲存搜尋</h3><p class="lead">儲存目前的站內搜尋與條件。首頁會顯示新增篇數，資料保存在這台裝置。</p>
         <form class="form" data-form="watch"><label>追蹤名稱<input name="title" class="field" required maxlength="60" value="${esc((ui.q.trim() || CATS[ui.f.cat]?.name || (ui.f.j!=='all'?ui.f.j:'文獻追蹤')).slice(0,60))}"></label>
@@ -3056,7 +3056,7 @@ document.addEventListener('click', ev => {
     case 'open-backup': backupSheet(); break;
     case 'exp-scope': ui.expScope = v; t.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); break;
     case 'export': closeSheet(); exportList(ui.expScope === 'all' ? ALL.slice().sort(byScore) : Object.entries(S.lib).filter(([i, e]) => e.saved && BYID.get(i)).map(([i]) => BYID.get(i)), v); break;
-    case 'backup': download(`litsearch-backup-${today()}.json`, JSON.stringify({ app: 'LitSearch AI', exportedAt: new Date().toISOString(), lib: S.lib, custom: S.custom, history: S.history, proj: S.proj, tbl: S.tbl || {}, watches: watches() }, null, 2), 'application/json'); closeSheet(); break;
+    case 'backup': download(`litspace-backup-${today()}.json`, JSON.stringify({ app: 'LitSpace', exportedAt: new Date().toISOString(), lib: S.lib, custom: S.custom, history: S.history, proj: S.proj, tbl: S.tbl || {}, watches: watches() }, null, 2), 'application/json'); closeSheet(); break;
     case 'ext': ui.ext = v; ext.err = ''; render(); break;
     case 'ext-journal': extJournalSheet(); break;
     case 'ext-jpick': extJournalSearch(v, true); break;
