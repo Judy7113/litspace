@@ -49,6 +49,7 @@ function apply(a, w) {
   const dp = ((w['published-print'] || w['published-online'] || w.issued || {})['date-parts'] || [[]])[0];
   const before = { t: a.t, au: a.au, y: a.y, j: a.j, doi: a.doi };
   a.t = strip((w.title || [])[0]) + ((w.subtitle || [])[0] && !norm(w.title[0]).includes(norm(w.subtitle[0])) ? ': ' + strip(w.subtitle[0]) : '') || a.t;
+  if (sim(before.t, a.t) < 0.8) a.tz = null;   // 題名換了，舊的中文標題就不準，改由網站重新翻譯
   if (au.length) a.au = au.join(', ');
   if (dp[0]) a.y = dp[0];
   if (j && j !== a.j) { a.j = j; a.ja = JNAME[j] || abbr(j); a.top = TOP.has(a.ja); }
