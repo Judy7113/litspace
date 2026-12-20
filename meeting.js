@@ -329,7 +329,7 @@ class Room {
       '<div class="call-grid"></div>'+
       '<div class="call-actions">'+kinds.map((key,i)=>'<button data-meet="toggle" data-who="'+i+'"></button>').join('')+
       '<button class="hangup" data-meet="leave">'+glyph('end')+'<span>'+(this.host?'結束':'離開')+'</span></button></div>'+
-      '<div data-invite hidden><button data-meet="copy">'+glyph('copy')+'複製會議連結</button>'+
+      '<div data-invite hidden><label class="ls-link" hidden>會議連結<input readonly spellcheck="false" autocomplete="off" aria-label="會議連結"></label><button data-meet="copy">'+glyph('copy')+'複製會議連結</button>'+
       (services.team(this.project)?'<button data-meet="ring">'+glyph('phone')+'呼叫組員</button>':'')+'</div>'+
       '<div class="call-note">僅將連結傳給信任的人。主持人離開後會議結束。</div>';
     this.grid=b.querySelector('.call-grid');
@@ -437,9 +437,25 @@ class Room {
     }
     if(act==='copy'&&this.host&&this.active){
       const link=location.origin+location.pathname+'#/meet/'+this.token;
-      services.copyText(link,'已複製會議連結，請傳給要邀請的人');
       const button=this.box.querySelector('[data-meet=copy]');
-      button.textContent='已複製連結';
+      const field=this.box.querySelector('.ls-link input');
+      field.value=link;
+      field.parentElement.hidden=false;
+      field.onfocus=field.onclick=()=>field.select();
+      let copied=false;
+      try {
+        if(navigator.clipboard?.writeText){
+          await navigator.clipboard.writeText(link);
+          copied=true;
+        }else{
+          field.focus();field.select();
+          copied=document.execCommand('copy');
+        }
+      } catch {}
+      if(this.dead)return;
+      field.focus();field.select();
+      button.textContent=copied?'已複製連結':'請手動複製';
+      services.toast(copied?'已複製會議連結。也可以直接選取連結複製。':'連結已選取，請手動複製後傳給對方。');
       this.later(()=>{button.innerHTML=glyph('copy')+'複製會議連結';},2300);
     }
     if(act==='remove'&&this.host){
