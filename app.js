@@ -1940,7 +1940,10 @@ async function teamFetchPdf(aid) {
   const blob = new Blob(parts, { type: 'application/pdf' }); await storePdf(aid, blob, f.name); return blob;
 }
 const randCode = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
-const inviteUrl = p => `${location.origin}${location.pathname}#/join/${p.id}/${p.code}`;
+// 分享出去的連結一律用正式網址；在本機預覽（localhost）裡複製也一樣，才不會傳出別人打不開的連結
+const PUBLIC_URL = 'https://judy7113.github.io/litspace/';
+const siteUrl = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === 'file:' ? PUBLIC_URL : location.origin + location.pathname;
+const inviteUrl = p => `${siteUrl()}#/join/${p.id}/${p.code}`;
 async function teamCreateFrom(pid) {
   const p = projById(pid); if (!p || isTeam(p)) return;
   if (!AUTH.user) return authSheet('login');
@@ -2103,7 +2106,7 @@ function meetingSheet(pid, days='7') {
       else out.push(c.n+'｜'+val);
     }
     for (const h of (e.hl||[]).slice(-2)) out.push('PDF 第 '+h.p+' 頁｜'+h.text);
-    out.push('站內文獻｜'+location.href.split('#')[0]+'#/article/'+encodeURIComponent(a.id));
+    out.push('站內文獻｜'+siteUrl()+'#/article/'+encodeURIComponent(a.id));
     if (a.doi) out.push('核對來源｜https://doi.org/'+a.doi);
   }
   if (issues.length) out.push('', '## 待討論問題', ...issues.map(x=>'• '+x));
@@ -3063,7 +3066,7 @@ document.addEventListener('click', ev => {
     case 'copy-cite': copyText($('#citeText').textContent, '引用已複製'); break;
     case 'copy-fmt': copyText(cite(BYID.get(id), v), '引用已複製'); closeSheet(); break;
     case 'open-cite': citeSheet(BYID.get(parseHash().parts[1])); break;
-    case 'share': { const url = location.href.split('#')[0] + '#/article/' + id; copyText(url, '連結已複製'); break; }
+    case 'share': { const url = siteUrl() + '#/article/' + id; copyText(url, '連結已複製'); break; }
     case 'delete-custom': openSheet(`<h3>刪除這篇自行加入的文獻？</h3><p class="lead">${esc(BYID.get(id).t)}</p><p class="small muted">筆記、評分與 PDF 也會一起刪除，無法復原。</p><div class="sheet-actions"><button class="btn soft" data-action="close-sheet">取消</button><button class="btn" style="background:var(--danger)" data-action="confirm-delete" data-id="${esc(id)}">刪除</button></div>`); break;
     case 'confirm-delete': S.custom = S.custom.filter(a => a.id !== id); delete S.lib[id]; delete S.pdfs[id]; S.compare = S.compare.filter(x => x !== id); DB.del('pdf', id).catch(() => {}); saveState(); rebuildIndex(); closeSheet(); toast('已刪除'); go('#/library'); break;
     case 'pdf-save': savePdf(id, t); break;
@@ -3225,7 +3228,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => !S.t
 
 /* ================= 啟動 ================= */
 window.LitMeet?.init({
-  name:()=>me().name,avatar:()=>+me().avatar||0,avatarHtml:(n,s)=>avatar(n,s),esc,toast,render,copyText,loadScript,
+  siteUrl,name:()=>me().name,avatar:()=>+me().avatar||0,avatarHtml:(n,s)=>avatar(n,s),esc,toast,render,copyText,loadScript,
   team:id=>isTeam(projById(id)),
   async ring(id,token) {
     const uid=AUTH.user?.uid;

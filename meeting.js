@@ -353,7 +353,7 @@ class Room {
   }
   status(msg) {if(!this.dead)this.box.querySelector('[data-status]').textContent=msg;}
   hint(msg) {if(!this.dead)this.box.querySelector('[data-hint]').textContent=msg;}
-  link() {return location.origin+location.pathname+'#/meet/'+this.token;}
+  link() {return (services.siteUrl?services.siteUrl():location.origin+location.pathname)+'#/meet/'+this.token;}
   waiting() {
     if(this.dead)return;
     const esc=services.esc;
