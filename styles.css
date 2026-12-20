@@ -1152,3 +1152,6 @@ textarea.draft { min-height:42vh; font-size:14px }
 .topic-links .tp-ic .i { width:21px; height:21px; stroke-width:1.6 }
 .topic-links a:hover .tp-ic { transform:translateY(-2px); background:color-mix(in srgb,var(--tone) 18%,var(--surface)) }
 @media(max-width:700px){ .topic-links .tp-ic { width:38px; height:38px; border-radius:11px } .topic-links .tp-ic .i { width:18px; height:18px } }
+.topic-links .tp-img { width:48px; height:48px; border-radius:14px; box-shadow:0 6px 16px rgba(20,22,45,.16); transition:transform .2s, box-shadow .2s }
+.topic-links a:hover .tp-img { transform:translateY(-2px); box-shadow:0 10px 22px rgba(20,22,45,.22) }
+@media(max-width:700px){ .topic-links .tp-img { width:40px; height:40px; border-radius:12px } }
