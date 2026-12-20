@@ -396,7 +396,7 @@ function waves(seed, color = '#fff', n = 14, op = 0.35) {
 function cover(a, size = 'md', link = true) {
   const ab = (a.ja || '?').slice(0, 5);
   const tag = link ? 'a' : 'span';
-  return `<${tag} class="cover ${size}" style="--jc:${jColor(a)}" ${link ? `href="#/article/${esc(a.id)}" tabindex="-1" aria-hidden="true"` : ''}><span class="cv-ab ${ab.length >= 5 ? 'l5' : ab.length === 4 ? 'l4' : ''}">${esc(ab)}</span><span class="cv-nm">${esc(a.j)}</span>${waves(a.ja + a.y)}${a.y ? `<span class="cv-yr">${a.y}</span>` : ''}</${tag}>`;
+  return `<${tag} translate="no" class="cover notranslate ${size}" style="--jc:${jColor(a)}" ${link ? `href="#/article/${esc(a.id)}" tabindex="-1" aria-hidden="true"` : ''}><span class="cv-ab ${ab.length >= 5 ? 'l5' : ab.length === 4 ? 'l4' : ''}">${esc(ab)}</span><span class="cv-nm"><span class="jn" translate="no">${esc(a.j)}</span></span>${waves(a.ja + a.y)}${a.y ? `<span class="cv-yr">${a.y}</span>` : ''}</${tag}>`;
 }
 function getBtn(a, extra = '') {
   const on = isSaved(a.id);
@@ -439,7 +439,7 @@ function item(a, opt = {}) {
   return `<div class="item">${opt.rank ? `<span class="rank">${opt.rank}</span>` : ''}${cover(a, 'md')}
     <div class="item-main"><a class="item-title" href="#/article/${esc(a.id)}" data-k="it-${esc(a.id)}">${title}</a>
       ${a.tz ? `<div class="item-en" lang="en">${T ? hl(a.t, T) : esc(a.t)}</div>` : ''}
-      <div class="item-meta">${esc(a.j)} · ${a.y || '—'}${a.au ? ' · ' + esc(shortAu(a.au)) : ''}</div>
+      <div class="item-meta"><span class="jn" translate="no">${esc(a.j)}</span> · ${a.y || '—'}${a.au ? ' · ' + esc(shortAu(a.au)) : ''}</div>
       ${opt.reason ? `<div class="item-why">${icon('lightbulb')}<span>${esc(opt.reason)}</span></div>` : ''}
       <div class="item-acts">${acts.join('')}</div></div>
     <div class="item-side">${getBtn(a)}${hasPdf(a.id) ? `<a class="read-btn" href="#/read/${esc(a.id)}">${icon('read')}閱讀</a>` : ''}</div></div>`;
@@ -448,7 +448,7 @@ function item(a, opt = {}) {
 function row(a, opt = {}) {
   return `<div class="row">${opt.rank ? `<span class="rank">${opt.rank}</span>` : ''}${cover(a, 'sm')}
     <div class="row-main" data-go="#/article/${esc(a.id)}"><div class="row-title"><a href="#/article/${esc(a.id)}">${esc(mainTitle(a))}</a></div>
-    <div class="row-sub">${esc(a.j)} · ${a.y || '—'}</div></div>${getBtn(a)}</div>`;
+    <div class="row-sub"><span class="jn" translate="no">${esc(a.j)}</span> · ${a.y || '—'}</div></div>${getBtn(a)}</div>`;
 }
 function secHead(title, sub, link, linkText = '查看全部') {
   return `<div class="sec-head"><div><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}</div>${link ? `<a class="see-all" href="${link}">${linkText}</a>` : ''}</div>`;
@@ -663,7 +663,27 @@ async function googleTr(text) {
   }
   return parts.join('');
 }
+let JN_RE = null, JN_N = 0;
+function journalRe() {
+  if (JN_RE && JN_N === ALL.length) return JN_RE;
+  const names = new Set();
+  ALL.forEach(a => [a.j].forEach(j => { if (j && /^[A-Za-z][A-Za-z0-9 &:,.'’()-]{5,}$/.test(j)) names.add(j.trim()); }));
+  Object.values(window.LS_REFERENCES || {}).forEach(r => r && r[2] && /^[A-Za-z]/.test(r[2]) && names.add(String(r[2]).trim()));
+  const list = [...names].filter(n => n.split(/\s+/).length >= 2).sort((x, y) => y.length - x.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+  JN_N = ALL.length; JN_RE = list.length ? new RegExp('\\b(?:The\\s+)?(?:' + list.join('|') + ')\\b', 'gi') : null;
+  return JN_RE;
+}
+// 期刊名稱維持英文原名：先把期刊名挑出來，只翻其他文字，再放回去
 async function translate(text) {
+  const re = text && journalRe();
+  if (re) { re.lastIndex = 0; const parts = []; let last = 0, m;
+    while ((m = re.exec(text))) { if (m.index > last) parts.push({ s: text.slice(last, m.index) }); parts.push({ s: m[0], keep: true }); last = re.lastIndex; }
+    if (parts.length) { if (last < text.length) parts.push({ s: text.slice(last) });
+      return (await Promise.all(parts.map(p => p.keep || !/[A-Za-z]{2}/.test(p.s) ? p.s : trCore(p.s).then(t => (/^\s/.test(p.s) ? ' ' : '') + t + (/\s$/.test(p.s) ? ' ' : ''))))).join('').replace(/\s{2,}/g, ' ').trim(); }
+  }
+  return trCore(text);
+}
+async function trCore(text) {
   text = String(text || '').trim(); if (!text) return '';
   const k = S.tr + ':' + (TR_TO() === 'zh-TW' ? '' : TR_TO() + ':') + hashStr(text);
   if (trMem.has(k)) return trMem.get(k);
@@ -960,7 +980,7 @@ function renderNav() {
   const libN = Object.values(S.lib).filter(e => e.saved).length;
   const { h } = parseHash();
   const navA = n => `<a class="nav-item ${active === n.h ? 'on' : ''}" href="${n.h}">${icon(n.i)}<span>${n.n}</span>${n.h === '#/library' && libN ? `<span class="cnt">${libN}</span>` : n.h === '#/projects' && allProj().length ? `<span class="cnt">${allProj().length}</span>` : ''}</a>`;
-  let s = '<div class="sec">探索文獻</div>' + NAV.filter(n => !n.g && n.h !== '#/explore' && n.h !== '#/insights').map(navA).join('') + '<div class="sec">研究工具</div>' + NAV.filter(n=>n.g || n.h==='#/explore' || n.h==='#/insights').map(navA).join('');
+  let s = '<div class="nav-group mine"><div class="sec first">閱讀與整理</div>' + NAV.filter(n => n.g === 'mine').map(navA).join('') + '</div><div class="sec">探索文獻</div>' + NAV.filter(n => !n.g).map(navA).join('');
   $('#sideNav').innerHTML = s;
   const m = me(); const ac = $('#acctChip');
   if (ac) { ac.innerHTML = `${avatar(m.avatar, 26)}<span class="ac-name"><b>${esc(m.guest && !S.profile.name ? '訪客' : m.name)}</b><small> · ${m.guest ? '未登入' : '已同步'}</small></span><svg class="ac-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>`; ac.classList.toggle('on', r0 === 'account'); ac.setAttribute('aria-expanded', !!$('.menu-pop')); }
@@ -1024,7 +1044,7 @@ function pageToday() {
     `<section class="discover-block"><div class="discover-title"><h3>${heading}</h3>${hint ? `<small>${esc(hint)}</small>` : ''}<a href="${url}">查看全部 ${icon('arrow')}</a></div>
      <div class="discover-list">${articles.map(a=>`<article class="discover-paper">${cover(a,'sm')}<div>
        <a href="#/article/${esc(a.id)}" title="${esc(a.t)}" data-noi18n>${esc(mainTitle(a))}</a>
-       <small>${esc(a.ja || a.j)} · ${esc(a.y || '—')} · ${esc((CATS[a.cat]||CATS.other).name)}</small>
+       <small><span class="jn" translate="no">${esc(a.ja || a.j)}</span> · ${esc(a.y || '—')} · ${esc((CATS[a.cat]||CATS.other).name)}</small>
        </div>${getBtn(a)}</article>`).join('')}</div></section>`;
   return ['今日探索',`<div class="discover">
     <div class="discover-head"><div><div class="eyebrow" data-noi18n>${esc(date)}</div><h2>今日探索</h2></div>
@@ -1225,7 +1245,7 @@ function pageArticle(id) {
         ${a.custom ? `<button class="btn danger" data-action="delete-custom" data-id="${esc(a.id)}">${icon('trash')}刪除</button>` : ''}
       </div></div></div>
   ${recordNotice(a)}<div class="stats">
-    <div class="stat"><small>期刊</small><b>${esc(a.ja)}</b><span title="${esc(a.j)}">${esc(a.j)}</span></div>
+    <div class="stat"><small>期刊</small><b><span class="jn" translate="no">${esc(a.ja)}</span></b><span title="${esc(a.j)}"><span class="jn" translate="no">${esc(a.j)}</span></span></div>
     <div class="stat"><small>年份</small><b>${a.y || '—'}</b><span>${esc(a.v || '')}</span></div>
     <div class="stat"><small>分類</small><b style="--tone:${c.tone}" class="tone-fg">${icon(c.icon)}</b><span>${esc(c.name)}</span></div>
     <div class="stat"><small>熱度</small><b>${a.score ? a.score.toFixed(1) : '—'}</b><span>${a.cite ? a.cite + ' 次引用' : '熱度分數'}</span></div>
@@ -1249,7 +1269,7 @@ function pageArticle(id) {
     ${a.review ? recordNotice(a) : ''}<div class="cite-box"><div class="cite-tools"><div class="seg">${fmts.map(([k, n]) => `<button class="${ui.cite === k ? 'on' : ''}" data-action="cite" data-v="${k}" data-k="cite-${k}">${n}</button>`).join('')}</div>
     <button class="btn plain" data-action="copy-cite">${icon('copy')}複製</button></div><pre id="citeText">${esc(cite(a, ui.cite))}</pre></div></section>`;
   h += `<section class="section">${secHead('資訊', '')}<dl class="info">
-    <div><dt>完整期刊名稱</dt><dd>${esc(a.j)}</dd></div>
+    <div><dt>完整期刊名稱</dt><dd><span class="jn" translate="no">${esc(a.j)}</span></dd></div>
     <div><dt>卷期／頁碼</dt><dd>${esc(a.v || '—')}${a.p ? ' · ' + esc(a.p) : ''}</dd></div>
     <div><dt>DOI</dt><dd>${a.doi ? `<a href="https://doi.org/${esc(a.doi)}" target="_blank" rel="noopener noreferrer">${esc(a.doi)}</a>` : '—'}</dd></div>
     <div><dt>研究方法</dt><dd>${esc(a.m || '未標註')}</dd></div>
@@ -1504,13 +1524,13 @@ function findExisting(a) {
 function extItem(a, i) {
   const ex = findExisting(a);
   return `<div class="item">${cover(a, 'md', false)}<div class="item-main"><span class="item-title">${esc(a.t)}</span>
-    <div class="item-meta">${esc(a.j)} · ${a.y || '—'} · ${esc(shortAu(a.au))}</div>
+    <div class="item-meta"><span class="jn" translate="no">${esc(a.j)}</span> · ${a.y || '—'} · ${esc(shortAu(a.au))}</div>
     <div class="item-acts"><span class="badge ok">OpenAlex</span>${a.pdf ? '<span class="badge">免費 PDF</span>' : a.oa ? '<span class="badge">免費全文</span>' : ''}${a.cite ? `<span class="txt">${a.cite.toLocaleString()} 次引用</span>` : ''}${a.doi ? `<a class="act" href="https://doi.org/${esc(a.doi)}" target="_blank" rel="noopener noreferrer">${icon('external')}DOI</a>` : ''}</div></div>
     <div class="item-side" style="display:flex">${ex ? `<a class="get on" href="#/article/${esc(ex.id)}">開啟</a>` : `<button class="get" data-action="ext-add" data-v="${i}">收藏</button>`}</div></div>`;
 }
 function previewHtml(a) {
   const ex = findExisting(a);
-  return `<div class="card mt"><div class="app-hero" style="padding:0">${cover(a, 'md', false)}<div class="app-hero-main"><h2 style="font-size:19px">${esc(a.t)}</h2><p class="by">${esc(a.au || '作者未知')}</p><p class="small muted" style="margin:4px 0 0">${esc(a.j)} · ${a.y || '—'}${a.v ? ' · ' + esc(a.v) : ''}${a.doi ? ' · DOI ' + esc(a.doi) : ''}</p></div></div>
+  return `<div class="card mt"><div class="app-hero" style="padding:0">${cover(a, 'md', false)}<div class="app-hero-main"><h2 style="font-size:19px">${esc(a.t)}</h2><p class="by">${esc(a.au || '作者未知')}</p><p class="small muted" style="margin:4px 0 0"><span class="jn" translate="no">${esc(a.j)}</span> · ${a.y || '—'}${a.v ? ' · ' + esc(a.v) : ''}${a.doi ? ' · DOI ' + esc(a.doi) : ''}</p></div></div>
     ${a.en ? `<p class="prose clamp mt" lang="en">${esc(a.en)}</p>` : '<p class="muted small mt">來源沒有提供摘要。</p>'}
     <div class="sheet-actions">${ex ? `<a class="btn" href="#/article/${esc(ex.id)}">已在資料庫，開啟</a>` : `<button class="btn" data-action="preview-add">${icon('plus')}加入書庫</button>`}</div></div>`;
 }
@@ -1782,7 +1802,7 @@ function projAddList(pid) {
   const saved = Object.entries(S.lib).filter(([id, e]) => e.saved && BYID.get(id)).map(([id]) => BYID.get(id))
     .filter(a => !q || [a.t, a.tz, a.au, a.j, a.y].join(' ').toLowerCase().includes(q));
   if (!saved.length) return `<p class="muted">${q ? '書庫裡找不到符合的文獻。' : '書庫還是空的。先在任何文獻按「收藏」，或用「匯入 PDF」。'}</p>`;
-  return saved.slice(0, 60).map(a => `<div class="row">${cover(a, 'sm', false)}<div class="row-main"><div class="row-title">${esc(mainTitle(a))}</div><div class="row-sub">${esc(a.j)} · ${a.y || '—'}</div></div>
+  return saved.slice(0, 60).map(a => `<div class="row">${cover(a, 'sm', false)}<div class="row-main"><div class="row-title">${esc(mainTitle(a))}</div><div class="row-sub"><span class="jn" translate="no">${esc(a.j)}</span> · ${a.y || '—'}</div></div>
     ${p.items[a.id] !== undefined ? '<span class="badge ok">已加入</span>' : `<button class="btn soft" data-action="pj-add" data-v="${esc(pid)}" data-id="${esc(a.id)}">加入</button>`}</div>`).join('');
 }
 function projAddSheet(pid) {
@@ -2314,7 +2334,7 @@ function liveHtml() {
   if (!L || L.loading) return h + '<div class="spinner"></div></section>';
   if (!L.items.length) return h + `<p class="muted">${L.err ? '連不上 OpenAlex，請確認網路。' : '最近沒有找到相符的新論文，試試加別的關鍵字。'}</p></section>`;
   return h + `<div class="list">${L.items.map((a, i) => { const ex = findExisting(a); return `<div class="item">${cover(a, 'md', false)}<div class="item-main"><span class="item-title">${esc(a.tz || a.t)}</span>${a.tz ? `<div class="item-en" lang="en">${esc(a.t)}</div>` : ''}
-    <div class="item-meta">${esc(a.j)} · ${a.y || '—'}${a.au ? ' · ' + esc(shortAu(a.au)) : ''}</div>
+    <div class="item-meta"><span class="jn" translate="no">${esc(a.j)}</span> · ${a.y || '—'}${a.au ? ' · ' + esc(shortAu(a.au)) : ''}</div>
     <div class="item-why">${icon('lightbulb')}<span>符合你的興趣：${esc(a.kw)}</span></div>
     <div class="item-acts"><span class="badge warm">最新</span>${a.pdf ? '<span class="badge">免費 PDF</span>' : ''}${a.tz ? '<span class="txt">中文標題為機器翻譯</span>' : ''}${a.doi ? `<a class="act" href="https://doi.org/${esc(a.doi)}" target="_blank" rel="noopener noreferrer">${icon('external')}DOI</a>` : ''}</div></div>
     <div class="item-side" style="display:flex">${ex ? `<a class="get on" href="#/article/${esc(ex.id)}">開啟</a>` : `<button class="get" data-action="live-add" data-v="${i}">收藏</button>`}</div></div>`; }).join('')}</div></section>`;
@@ -2489,7 +2509,7 @@ async function openReader(id) {
   Object.assign(RD, { id, mode: RD.mode || 'page', paras: null, figCache: {}, cur: (entry(id) || {}).readPage || 1 });
   r.hidden = false; document.body.style.overflow = 'hidden';
   r.innerHTML = `<div class="rd-bar"><button class="icon-btn" data-action="rd-close" aria-label="關閉閱讀器">${icon('back')}</button>
-    <div class="rd-title">${esc(mainTitle(a))}<small>${esc(a.j)} · ${a.y || ''}</small></div>
+    <div class="rd-title">${esc(mainTitle(a))}<small><span class="jn" translate="no">${esc(a.j)}</span> · ${a.y || ''}</small></div>
     <div class="rd-tools"><div class="seg" id="rdMode">${[['page', '原文頁面'], ['bi', '中英對照'], ['zh', '只看中文']].map(([k, n]) => `<button class="${RD.mode === k ? 'on' : ''}" data-action="rd-mode" data-v="${k}">${n}</button>`).join('')}</div>
     <span class="rd-zoom" ${RD.mode === 'page' ? '' : 'hidden'}><button class="icon-btn" data-action="rd-zoom" data-v="-1" aria-label="縮小">${icon('zoomout')}</button><button class="icon-btn" data-action="rd-zoom" data-v="1" aria-label="放大">${icon('zoomin')}</button></span>
     <span class="rd-pg" id="rdPg">載入中…</span>
