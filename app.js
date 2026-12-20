@@ -63,6 +63,7 @@ const TR_TO = () => { const t = localStorage.getItem('ls-trto'); return LANGS.so
 
 /* ================= 圖示 ================= */
 const P = {
+  video: '<rect x="2" y="5" width="13" height="14" rx="3"/><path d="M15 10l7-4v12l-7-4"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
   filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
@@ -917,6 +918,7 @@ const reasonOf = r => r.why ? `符合你的興趣：${r.why}` : r.because ? `因
 const NAV = [
   { h: '#/library', n: '我的書庫', i: 'book', g: 'mine' },
   { h: '#/projects', n: '我的專案', i: 'folder', g: 'mine' },
+  { h: '#/meet', n: '研究會議', i: 'video', g: 'mine' },
   { h: '#/today', n: '今日', i: 'today' },
   { h: '#/foryou', n: '為你推薦', i: 'star' },
   { h: '#/charts', n: '排行榜', i: 'chart' },
@@ -952,6 +954,7 @@ function render() {
     else if (r === 'category') { [title, html] = pageCategory(parts[1]); back = true; }
     else if (r === 'search') { if (changed && (qs.has('pdf')||qs.has('top')||qs.has('new')||qs.has('review'))) { ui.f = DEF_F(); ui.scope='site'; ui.f.pdf=qs.has('pdf'); ui.f.top=qs.has('top'); ui.f.review=qs.has('review'); if(qs.has('new'))ui.f.sort='new'; ui.q = ''; ui.delta=false; } [title, html] = pageSearch(); }
     else if (r === 'library') [title, html] = pageLibrary();
+    else if (r === 'meet') [title, html] = window.LitMeet?.meetingPage(parts[1]) || ['研究會議','<p>會議元件尚未載入，請重新整理網頁。</p>'];
     else if (r === 'projects') [title, html] = pageProjects();
     else if (r === 'project') { const pid = decodeURIComponent(parts[1] || ''); [title, html] = parts[2] === 'table' || parts[2] === 'matrix' ? pageTable(pid) : pageProject(pid); back = true; }
     else if (r === 'explore') [title, html] = pageExplore();
@@ -1049,6 +1052,7 @@ function pageToday() {
   return ['今日探索',`<div class="discover">
     <div class="discover-head"><div><div class="eyebrow" data-noi18n>${esc(date)}</div><h2>今日探索</h2></div>
     <form data-form="quick-find" role="search">${icon('search')}<input type="search" placeholder="搜尋文獻、作者或 DOI" name="query" aria-label="搜尋文獻、作者或 DOI" maxlength="500" required><button type="submit" aria-label="搜尋">${icon('arrow')}</button></form>
+    <button class="meet-home" data-meet="open" aria-label="研究會議">${icon('video')}<span>開會</span></button>
     <a class="avatar" href="#/account" aria-label="我的帳號">${avatar(me().avatar,39)}</a></div>
     ${resume || recent ? `<div class="resume-bar">${resume || ''}${recent || ''}</div>` : ''}
     ${watchStrip()}
@@ -1734,7 +1738,7 @@ function projList(pid, all) {
   return Object.entries(p.items).filter(([, f]) => all || !ui.pjFolder || (ui.pjFolder === '_none' ? !f : f === ui.pjFolder)).map(([id]) => BYID.get(id)).filter(Boolean);
 }
 function pageProjects() {
-  let h = `<div class="page-head"><div><div class="eyebrow">整理</div><h2>專案</h2></div><div class="hstack"><button class="btn" data-action="pj-new">${icon('plus')}新增專案</button></div></div>
+  let h = `<div class="page-head"><div><div class="eyebrow">整理</div><h2>專案</h2></div><div class="hstack"><button class="btn" data-meet="open">${icon('video')}研究會議</button><button class="btn" data-action="pj-new">${icon('plus')}新增專案</button></div></div>
   <p class="muted" style="margin:-6px 0 18px">把為同一篇論文、報告或計畫找的參考文獻放在一起，用資料夾分類，一鍵輸出 APA 參考文獻。</p>
   <form class="pj-join" data-form="pj-join">${icon('user')}<div class="pj-join-t"><b>加入組員的專案</b><small>把組員傳給你的邀請連結貼上來，就能直接加入${AUTH.user ? '' : '（需要先登入）'}</small></div><input class="field" name="link" placeholder="貼上邀請連結，例如 https://judy7113.github.io/litsearch/#/join/…" autocomplete="off"><button class="btn" type="submit">加入</button></form>`;
   if (!allProj().length) return ['專案', h + `<div class="empty">${icon('folder')}<h4>還沒有專案</h4><p>例如建立「碩士論文第二章」「專利知識圖譜計畫」，再把書庫裡的文獻或電腦裡的 PDF 放進去。</p><p class="mt"><button class="btn" data-action="pj-new">${icon('plus')}建立第一個專案</button></p></div>`];
@@ -1760,6 +1764,7 @@ function pageProject(pid) {
     <button class="btn soft" data-action="team-share" data-v="${pidE}">${icon('user')}${isTeam(p) ? `共用・${p.memberIds.length} 人` : '和組員共用'}</button>
     <button class="btn plain" data-action="pj-rename" data-v="${pidE}">${icon('edit')}重新命名</button>${isTeam(p) && AUTH.user && p.owner !== AUTH.user.uid ? `<button class="btn danger" data-action="pj-del" data-v="${pidE}">${icon('logout')}退出</button>` : `<button class="btn danger" data-action="pj-del" data-v="${pidE}">${icon('trash')}刪除</button>`}</div></div>
   ${isTeam(p) ? `<div class="team-strip">${p.memberIds.map(u => p.members[u]).filter(Boolean).map(m => avatar(m.avatar || 0, 26, m.name)).join('')}<span>小組共用專案・文獻、資料夾、引用的句子和 PDF 所有成員都看得到</span></div>` : ''}
+  ${window.LitMeet?.projectButtons(pid) || ''}
   <div class="filters pj-folders"><button class="pill ${!ui.pjFolder ? 'on' : ''}" data-action="pj-folder" data-v="">全部 <span class="muted">${all.length}</span></button>
     ${p.folders.map(f => `<button class="pill ${ui.pjFolder === f.id ? 'on' : ''}" data-action="pj-folder" data-v="${esc(f.id)}">${icon('folder')}${esc(f.name)} <span class="muted">${cnt(f.id)}</span></button>`).join('')}
     ${p.folders.length ? `<button class="pill ${ui.pjFolder === '_none' ? 'on' : ''}" data-action="pj-folder" data-v="_none">未分類 <span class="muted">${cnt('_none')}</span></button>` : ''}
@@ -1848,7 +1853,7 @@ function teamState(p) {
     quotes: Object.fromEntries((p.quotes || []).map(q => [q.k, { aid: q.aid, text: q.text, zh: q.zh || null, p: q.p || 0, t: q.t, by: q.by || '' }])) });
 }
 function teamFromDoc(id, d) {
-  const p = { id, shared: true, name: d.name || '未命名', desc: d.desc || '', owner: d.owner, code: d.code, members: d.members || {}, memberIds: d.memberIds || [],
+  const p = { id, shared: true, rings:d.rings||{}, name: d.name || '未命名', desc: d.desc || '', owner: d.owner, code: d.code, members: d.members || {}, memberIds: d.memberIds || [],
     folders: Object.entries(d.folders || {}).map(([fid, f]) => ({ id: fid, name: f.name, t: f.t || 0 })).sort((a, b) => a.t - b.t),
     items: { ...(d.items || {}) }, quotes: Object.entries(d.quotes || {}).map(([k, q]) => ({ ...q, k })).sort((a, b) => a.t - b.t),
     arts: d.arts || {}, files: d.files || {}, created: d.created && d.created.toMillis ? d.created.toMillis() : Date.now(), updated: d.updated && d.updated.toMillis ? d.updated.toMillis() : Date.now() };
@@ -1856,12 +1861,13 @@ function teamFromDoc(id, d) {
 }
 function teamListen() {
   if (teamUnsub) { teamUnsub(); teamUnsub = null; }
-  TEAMS = [];
+  TEAMS = []; window.LitMeet?.incoming([],null);
   if (!AUTH.user || !AUTH.fb) return;
   const { F, db } = AUTH.fb;
   teamUnsub = F.onSnapshot(F.query(F.collection(db, 'teams'), F.where('memberIds', 'array-contains', AUTH.user.uid)), snap => {
     if (teamTimer) { clearTimeout(teamTimer); teamFlushNow(); } // 先送出還沒同步的修改
     TEAMS = snap.docs.map(d => teamFromDoc(d.id, d.data()));
+    window.LitMeet?.incoming(TEAMS,AUTH.user?.uid);
     let added = false;
     TEAMS.forEach(p => Object.entries(p.arts).forEach(([aid, a]) => { if (!BYID.get(aid)) { S.custom.push({ ...a, id: aid, team: true }); added = true; } }));
     if (added) { saveState(true); rebuildIndex(); }
@@ -2094,6 +2100,7 @@ function pageTable(pid) {
   const tb = tblOf(pid); const all = apaSort(projList(pid, true)); const rows = all.filter(a => !tb.off[a.id]); const pidE = esc(pid);
   let h = `<div class="page-head"><div><div class="eyebrow"><a href="#/project/${pidE}">${esc(p.name)}</a>・寫作工具</div><h2>文獻整理表</h2></div>
     <div class="hstack"><button class="btn" data-action="brief" data-v="${pidE}">${icon('note')}會議整理稿</button><button class="btn soft" data-action="tb-addcol" data-v="${pidE}">${icon('plus')}新增欄位</button><button class="btn soft" data-action="tb-copy" data-v="${pidE}">${icon('copy')}複製表格（貼到 Word）</button><button class="btn soft" data-action="tb-xls" data-v="${pidE}">${icon('download')}下載 Excel</button></div></div>
+    ${window.LitMeet?.projectButtons(pid) || ''}
     <p class="lead-sm">欄位名稱自己訂（例如理論基礎、自變數、研究場域），按欄位名稱可以改名、移動或刪除。格子直接點進去打字；按格子右上角的 <b>＋</b> 可以從這篇畫過的重點和引用句子挑一句放進來，也可以在閱讀器框選句子按「整理表」。</p>`;
   if (!all.length) return [p.name, h + `<div class="empty">${icon('folder')}<h4>專案還沒有文獻</h4><p><a href="#/project/${pidE}">回專案加入文獻</a></p></div>`];
   h += `<details class="pick" ${ui.pickOpen ? 'open' : ''}><summary>${icon('check')}<b>表格裡的文獻</b><span class="muted">${rows.length} / ${all.length} 篇</span><span class="spacer"></span><span class="pick-edit">修改</span></summary>
@@ -2376,6 +2383,7 @@ function guideHtml() {
       ['搜尋', '搜尋網站內的文獻，可依分類、年份、期刊、免費全文、有 PDF、未讀篩選與排序。快捷鍵 <kbd>/</kbd> 開搜尋頁，<kbd>Ctrl K</kbd> 在任何頁面快速搜尋與跳頁。'],
       ['搜尋文獻：本站收錄／學術資料庫', '「搜尋文獻」上方可切換：「本站收錄」只找網站收錄的文獻，打字就即時篩選；「學術資料庫」連到 OpenAlex（收錄超過兩億篇論文），<b>可以直接輸入中文</b>，系統先翻成英文再查（機器翻譯，請人工確認），按 Enter 搜尋。可以設定年份範圍（例如 2020–2027）、限定期刊、研究方法（問卷、質性、實驗、個案、文獻回顧等，依標題與摘要關鍵字判斷）、文獻類型（期刊、研討會、回顧、學位論文等）、最少引用次數與只看免費全文。看到喜歡的按「收藏」收進書庫。在本站找不到時，結果下方也有「搜尋學術資料庫」按鈕。'],
       ['追蹤搜尋', '在站內搜尋按「儲存搜尋」。這台裝置的首頁會顯示新增篇數，打開後可以只看新增，再按「標記已查看」。'],
+      ['研究會議與螢幕分享', '首頁按「開會」或到專案直接選擇視訊、語音、分享螢幕。複製連結邀請最多 3 人，逐一允許加入。共用專案的主持人還可按「呼叫組員」，向在線成員送出 90 秒邀請。縮小後可繼續讀文獻。這是網路通話，不會撥打手機號碼。分享畫面請用電腦瀏覽器，必須自行選取分享範圍。'],
       ['整理表與會議稿', '從搜尋結果或比較頁建立新的個人專案，可選擇是否擷取摘要原句。打開專案裡的「會議整理稿」可複製或下載所選日期範圍的筆記。'],
       ['批次匯入', '「新增文獻」可一次貼入 30 個 DOI，或從 RIS、BibTeX 文件讀取 DOI。缺少 DOI 的文獻請另行新增。'],
       ['新增文獻', '已經知道是哪一篇：貼 DOI、出版社或 arXiv 連結自動補齊書目，或手動輸入；也可以匯入電腦裡的 PDF。'],
@@ -3192,6 +3200,22 @@ window.addEventListener('hashchange', statsPage);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => !S.theme && applyTheme());
 
 /* ================= 啟動 ================= */
+window.LitMeet?.init({
+  name:()=>me().name,esc,toast,render,copyText,loadScript,
+  team:id=>isTeam(projById(id)),
+  async ring(id,token) {
+    const uid=AUTH.user?.uid;
+    if(!uid || !isTeam(projById(id)))throw new Error('請登入共用專案');
+    const {F,db}=AUTH.fb;
+    await F.updateDoc(F.doc(db,'teams',id),fpath('rings',uid),{token,time:Date.now()});
+  },
+  async cancel(id,token) {
+    const uid=AUTH.user?.uid;
+    if(!uid || projById(id)?.rings?.[uid]?.token!==token)return;
+    const {F,db}=AUTH.fb;
+    try{await F.updateDoc(F.doc(db,'teams',id),fpath('rings',uid),F.deleteField());}catch{}
+  }
+});
 loadState(); rebuildIndex(); applyRdp(); render(); applyTheme(); checkProxy(); initAuth(); i18nInit();
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(e => console.warn('離線功能未啟用', e));
