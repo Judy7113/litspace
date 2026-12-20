@@ -337,7 +337,8 @@ class Room {
     b.innerHTML='<div class="mt-top"><div class="mt-title"><b>會議</b><span data-status role="status">正在連線…</span></div>'+
       '<button class="mt-ico" data-meet="min" aria-label="縮小會議" title="縮小，繼續使用網站">'+glyph('min')+'</button></div>'+
       '<div class="mt-body"><div class="mt-stage"><div data-waiting class="mt-wait"></div><div data-hint role="status" class="mt-hint"></div><div class="mt-toasts"></div><div class="call-grid"></div></div><aside class="mt-panel" hidden></aside></div>'+
-      '<div class="mt-react" hidden>'+REACTS.map(e=>'<button data-meet="react" data-who="'+e+'" aria-label="送出 '+e+'">'+e+'</button>').join('')+'</div>'+
+      '<div class="mt-react" hidden><div class="mr-row">'+REACTS.map(e=>'<button data-meet="react" data-who="'+e+'" aria-label="送出 '+e+'">'+e+'</button>').join('')+'</div>'+
+      '<div class="mr-grid">'+STICKERS.map(x=>{const [e,t]=x.split('|');return '<button data-meet="react" data-who="'+services.esc(x)+'" aria-label="送出：'+services.esc(t)+'"><span>'+e+'</span><small>'+services.esc(t)+'</small></button>';}).join('')+'</div></div>'+
       '<div class="mt-bar"><div class="mt-left"><span data-time></span></div>'+
       '<div class="mt-ctl">'+ctl+'<button class="mt-btn" data-meet="reacts" aria-label="表情" title="送出表情">'+glyph('smile')+'</button>'+
       '<button class="mt-btn hangup" data-meet="leave" aria-label="'+end+'" title="'+end+'">'+glyph('end')+'</button></div>'+
@@ -403,7 +404,7 @@ class Room {
       const text=String(m.text||'').replace(/[\u0000-\u0008\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,500);
       return text?{...base,text}:null;
     }
-    if(m.type==='react'&&REACTS.includes(m.emoji))return {...base,emoji:m.emoji};
+    if(m.type==='react'&&(REACTS.includes(m.emoji)||STICKERS.includes(m.emoji)))return {...base,emoji:m.emoji};
     return null;
   }
   relay(pkt,except) {
@@ -434,8 +435,8 @@ class Room {
   fly(m) {
     const stage=this.box.querySelector('.mt-stage');const el=document.createElement('div');
     el.className='mt-fly';el.style.left=(12+Math.random()*60)+'%';
-    el.innerHTML='<span></span><small></small>';el.querySelector('span').textContent=m.emoji;el.querySelector('small').textContent=m.from===this.id?'你':m.name;
-    stage.append(el);setTimeout(()=>el.remove(),3200);
+    const [e,cap]=m.emoji.split('|');el.innerHTML='<span></span>'+(cap?'<b></b>':'')+'<small></small>';el.querySelector('span').textContent=e;if(cap){el.querySelector('b').textContent=cap;el.classList.add('cap');}el.querySelector('small').textContent=m.from===this.id?'你':m.name;
+    stage.append(el);setTimeout(()=>el.remove(),3900);
   }
   tile(id,name,av=0) {
     if(this.tiles.has(id))return;

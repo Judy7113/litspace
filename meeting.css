@@ -221,3 +221,16 @@
 #lsCall .cm.mine .cm-st { transform:rotate(2deg); background:linear-gradient(135deg,#eaf6ff,#f3ecff) }
 #lsCall .cm-st span { font-size:42px; line-height:1 }
 #lsCall .cm-st b { font-size:13px; color:#4a3fb5; font-weight:700 }
+
+/* 會飄的貼圖 */
+#lsCall .mt-react { flex-direction:column; gap:8px; padding:10px; border-radius:22px; width:min(430px,calc(100vw - 24px)) }
+#lsCall .mr-row { display:flex; justify-content:space-between }
+#lsCall .mr-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; max-height:236px; overflow:auto; padding-top:8px; border-top:1px solid rgba(255,255,255,.1) }
+#lsCall .mr-grid button { width:auto; height:auto; border-radius:12px; display:flex; flex-direction:column; align-items:center; gap:3px; padding:8px 3px 7px; background:rgba(255,255,255,.06); font-size:inherit }
+#lsCall .mr-grid button:hover { background:rgba(255,255,255,.14); transform:translateY(-2px) rotate(-2deg) }
+#lsCall .mr-grid span { font-size:26px; line-height:1.1 }
+#lsCall .mr-grid small { font-size:11px; line-height:1.25; color:#e8eaed; text-align:center }
+#lsCall .mt-fly b { margin-top:4px; padding:5px 12px; border-radius:999px; background:linear-gradient(135deg,#ff8fc8,#9b7bff); color:#fff; font-size:14px; font-weight:700; white-space:nowrap; box-shadow:0 6px 16px -6px rgba(160,90,255,.8); border:2px solid #fff }
+#lsCall .mt-fly.cap span { font-size:54px }
+#lsCall .mt-fly.cap { animation-duration:3.8s }
+@media (max-width:760px) { #lsCall .mr-grid { grid-template-columns:repeat(3,1fr) } #lsCall .mt-react { bottom:124px } }
