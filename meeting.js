@@ -6,7 +6,8 @@ const kinds = ['mic','cam','screen'];
 const labels = ['麥克風','鏡頭','螢幕'];
 const tokenRE = /^[a-f0-9]{32}$/;
 const peerRE = /^lit[a-f0-9]{32}$/;
-const MAX = 4;
+const REACTS = ['👍','👏','😂','❤️','🎉','🤔'];
+const STICKERS = ['👍','👏','😂','❤️','🎉','🤔','🙌','👀','💡','📚','✅','☕','🔥','🥳','🙏','😮'];
 const hex = a => Array.from(new Uint8Array(a), b=>b.toString(16).padStart(2,'0')).join('');
 const random = () => hex(crypto.getRandomValues(new Uint8Array(16)));
 const bytes = v => new TextEncoder().encode(v);
@@ -16,6 +17,8 @@ const displayOK = () => !!navigator.mediaDevices?.getDisplayMedia;
 const $ = selector => document.querySelector(selector);
 let room=null, invite='', nickname='', services, peerLib, bannerTimer;
 const ignored = new Set();
+const clampAv = n => (Number.isInteger(+n)&&+n>=0&&+n<100)?+n:0;
+const face = (n,size) => services.avatarHtml?services.avatarHtml(clampAv(n),size):'';
 const svg = {
   cam:'<rect x="2" y="5" width="13" height="14" rx="3"/><path d="M15 10l7-4v12l-7-4"/>',
   mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4M9 22h6"/>',
@@ -23,12 +26,16 @@ const svg = {
   end:'<path d="M2 16v-4Q12 4 22 12v4l-5 1-1-4q-4-1-8 0l-1 4z"/>',
   screen:'<rect x="2" y="3" width="20" height="15" rx="2"/><path d="M12 18v3m-5 0h10M12 14V7m-3 3 3-3 3 3"/>',
   view:'<path d="M9 4H4v5M15 4h5v5M4 15v5h5m11-5v5h-5"/>',
-  min:'<path d="M5 12h14"/>', copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v12h1"/>'
+  min:'<path d="M5 12h14"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.8-3.2 3-5 6-5s5.2 1.8 6 5M16 5.5a3 3 0 010 5.6M18 14c1.6.6 2.6 2.2 3 5"/>',
+  chat:'<path d="M4 5h16v11H9l-5 4z"/>', send:'<path d="M4 12l16-8-6 16-2-7z"/>',
+  smile:'<circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.5 2.3 2.2 4 2.2s3-.7 4-2.2M9 9.5h.01M15 9.5h.01"/>', copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v12h1"/>'
 };
 const glyph = (key,off=false) => '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">'+svg[key]+(off?'<path d="M2 2l20 20"/>':'')+'</svg>';
 function init(env) {
   services=env;
-  document.body.insertAdjacentHTML('beforeend','<section id="lsCall" aria-label="研究會議" hidden></section><aside id="lsRing" aria-live="polite" hidden></aside>');
+  document.body.insertAdjacentHTML('beforeend','<section id="lsCall" aria-label="會議" hidden></section><aside id="lsRing" aria-live="polite" hidden></aside>');
   window.addEventListener('pagehide',()=>room?.end());
   document.addEventListener('input',e=>{if(e.target.id==='meeting-name')nickname=e.target.value;});
   document.addEventListener('click',e=>{
@@ -50,6 +57,7 @@ function init(env) {
     else room?.command(act,btn.dataset.who);
   });
   document.addEventListener('submit',e=>{
+    if(e.target.matches('#mt-chat')){e.preventDefault();const f=e.target.elements.text;const v=f.value.trim();if(v&&room){room.say({type:'chat',text:v});f.value='';}return;}
     if(!e.target.matches('#enter-call'))return;
     e.preventDefault();
     const raw=e.target.elements.link.value.trim();
@@ -65,20 +73,17 @@ function meetingPage(key) {
     invite=tokenRE.test(key)?key:'';
     if(!invite)services.toast('連結格式不完整，請重新複製');
   }
-  if(room)return ['研究會議','<div class="meet-lobby"><h2>會議進行中</h2><p>可以切換到專案或 PDF 繼續討論。會議控制列會留在畫面上。</p><div class="hstack"><button class="btn" data-meet="open">回到會議</button><a class="btn soft" href="#/projects">我的專案</a><a class="btn soft" href="#/library">我的書庫</a></div></div>'];
-  const intro=invite?'已收到邀請，選擇加入方式後，等候主持人允許。':'先選一種方式，再複製會議連結給對方。通話時可以隨時切換。';
-  const choices=[['cam','cam','視訊通話','鏡頭與麥克風'],['mic','phone','語音通話','只開麥克風'],['screen','screen','分享螢幕',displayOK()?'只分享選取的畫面':'請在電腦上分享']];
-  return ['研究會議','<div class="meet-lobby"><div class="eyebrow">LitSearch AI　/　研究會議</div><h2>'+(invite?'加入會議':'研究會議')+'</h2><p>'+intro+'</p>'+
-    '<label class="meet-name">顯示名稱<input class="field" maxlength="24" id="meeting-name" autocomplete="off" value="'+services.esc(nickname || services.name())+'"></label>'+
-    '<div class="meet-modes">'+choices.map(([a,i,n,help])=>'<button data-meet="'+a+'" '+(a==='screen'&&!displayOK()?'disabled':'')+'><span>'+glyph(i)+'</span><b>'+n+'</b><small>'+help+'</small></button>').join('')+'</div>'+
-    '<div class="hstack"><button class="btn soft" data-meet="listen">'+(invite?'只收聽與觀看':'先建立會議連結')+'</button>'+
-    (invite?'<button class="btn plain" data-meet="new">改為發起新會議</button>':'')+'</div>'+
-    (!invite?'<form id="enter-call"><label for="meeting-url">已有會議連結？</label><div><input class="field" required id="meeting-url" type="text" name="link" placeholder="貼上會議連結"><button class="btn">加入</button></div></form>':'')+
-    '<div class="meet-info"><b>最多 4 人 · 免安裝 · 免登入</b><p>使用網路通話，無法撥打電話號碼。縮小會議即可繼續閱讀 PDF 或編輯整理表。分享螢幕時，請確認畫面中沒有私人資訊。</p><p>由 PeerJS 協助連線，音訊與畫面透過 WebRTC 傳送。參與者可能看見彼此的網路位址。只把連結給信任的人，主持人離開後會議結束。</p></div></div>'];
+  const esc=services.esc;
+  if(room)return ['會議','<div class="meet-lobby"><div class="ml-card"><h2>會議進行中</h2><p>會議縮小在畫面角落，可以一邊看文獻一邊討論。</p><button class="btn ml-main" data-meet="open">'+glyph('cam')+'回到會議</button></div></div>'];
+  const name='<label class="ml-name"><span>你的名稱</span><input class="field" maxlength="24" id="meeting-name" autocomplete="off" value="'+esc(nickname||services.name())+'"></label>';
+  const body=invite
+    ?'<h2>加入會議</h2><p>主持人允許後就會進入通話。</p>'+name+'<button class="btn ml-main" data-meet="listen">'+glyph('cam')+'加入會議</button><button class="btn plain ml-new" data-meet="new">改為開新會議</button>'
+    :'<h2>會議</h2>'+name+'<button class="btn ml-main" data-meet="listen">'+glyph('cam')+'開新會議</button>'+
+     '<div class="ml-or"><span>或</span></div><form id="enter-call" class="ml-join"><input class="field" required id="meeting-url" type="text" name="link" placeholder="貼上會議連結" aria-label="會議連結"><button class="btn soft">加入</button></form>';
+  return ['會議','<div class="meet-lobby"><div class="ml-card">'+body+'</div></div>'];
 }
 function projectButtons(pid) {
-  const attr=' data-project="'+services.esc(pid)+'"';
-  return '<div class="meet-strip"><b>研究會議</b><button data-meet="cam"'+attr+'>'+glyph('cam')+'視訊通話</button><button data-meet="mic"'+attr+'>'+glyph('phone')+'語音通話</button><button data-meet="screen"'+attr+'>'+glyph('screen')+'分享螢幕</button><button data-meet="listen"'+attr+'>建立連結</button></div>';
+  return '<div class="meet-strip"><span class="ms-ic">'+glyph('cam')+'</span><div><b>和組員開會議</b><small>進入會議後再開鏡頭或分享螢幕，把連結傳給組員就能加入</small></div><button class="btn" data-meet="listen" data-project="'+services.esc(pid)+'">開會議</button></div>';
 }
 function incoming(teams,uid) {
   const box=$('#lsRing'); if(!box)return;
@@ -102,7 +107,7 @@ function incoming(teams,uid) {
 class Room {
   constructor(name,project,invitation) {
     this.name=name;this.project=project;this.host=!invitation;this.token=invitation||random();
-    this.id='lit'+random();this.box=$('#lsCall');this.local=[null,null,null];this.busy=new Set();
+    this.av=clampAv(services.avatar?.());this.id='lit'+random();this.box=$('#lsCall');this.local=[null,null,null];this.busy=new Set();
     this.active=false;this.dead=false;this.links=new Map();this.channels=new Map();
     this.people=[];this.requests=new Map();this.tiles=new Map();this.timers=new Set();
   }
@@ -121,13 +126,13 @@ class Room {
       this.key=await crypto.subtle.importKey('raw',bytes(this.token),{name:'HMAC',hash:'SHA-256'},false,['sign']);
       this.owner='lit'+hex(await crypto.subtle.digest('SHA-256',bytes(this.token))).slice(0,32);
       if(this.dead)return;
-      if(this.host){this.dropTile(this.id);this.id=this.owner;this.tile(this.id,this.name);this.update();}
+      if(this.host){this.dropTile(this.id);this.id=this.owner;this.tile(this.id,this.name,this.av);this.update();}
       if(!window.Peer)await (peerLib ||= services.loadScript('vendor/peerjs.min.js').catch(e=>{peerLib=null;throw e;}));
       if(this.dead)return;
       const peer=this.peer=new window.Peer(this.id,{secure:true,debug:0});
       peer.on('open',()=>{
         if(this.dead)return;
-        if(this.host) {clearTimeout(this.connectTimer);this.active=true;this.publish();}
+        if(this.host) {clearTimeout(this.connectTimer);this.active=true;this.publish();this.pane='info';this.renderPanel();}
         else if(!this.channels.size){
           this.status('正在聯絡主持人…');
           this.channel(peer.connect(this.owner,{reliable:true,serialization:'json'}));
@@ -145,7 +150,7 @@ class Room {
   }
   async proof(msg) { return hex(await crypto.subtle.sign('HMAC',this.key,bytes(msg))); }
   channel(c) {
-    if(!c||this.dead||!peerRE.test(c.peer)||this.channels.has(c.peer)||this.channels.size>=8){c?.close();return;}
+    if(!c||this.dead||!peerRE.test(c.peer)||this.channels.has(c.peer)){c?.close();return;}
     const id=c.peer;this.channels.set(id,c);
     const timeout=this.later(()=>{if(!c.admitted)c.close();},105000);
     let nonce,reply;
@@ -166,15 +171,14 @@ class Room {
           const challenge=nonce;nonce=null;
           if(m.proof!==await this.proof('join'+challenge+m.reply+id))return c.close();
           if(this.dead||!c.open)return;
-          c.name=validName(m.name);
+          c.name=validName(m.name);c.av=clampAv(m.avatar);
           c.proof=await this.proof('accept'+m.reply+id);
           if(this.dead||!c.open)return;
-          if(this.people.length>=MAX)return this.reject(c,'會議已滿，最多 4 人。');
           this.requests.set(id,c);c.send({type:'wait'});this.waiting();
         } else if(!this.host && m.type==='challenge' && tokenRE.test(m.nonce)&&!reply) {
           reply=random();
           const proof=await this.proof('join'+m.nonce+reply+this.id);
-          if(c.open)c.send({type:'knock',reply,proof,name:this.name});
+          if(c.open)c.send({type:'knock',reply,proof,name:this.name,avatar:this.av});
         } else if(!this.host && m.type==='wait') {
           this.status('等候主持人允許加入…'); clearTimeout(this.connectTimer);
         } else if(!this.host && m.type==='reject')this.end(String(m.reason).slice(0,70));
@@ -188,6 +192,11 @@ class Room {
       if(!this.host&&m.type==='roster') {this.roster(m.people);return;}
       if(!this.host&&m.type==='end')return this.end('主持人已結束會議。');
       if(this.host&&m.type==='leave')return c.close();
+      if(m.type==='chat'||m.type==='react'){
+        if(this.host){const pkt=this.clean(m,id,c.name,c.av);if(pkt){this.relay(pkt,id);this.heard(pkt);}}
+        else if(peerRE.test(m.from)&&m.from!==this.id){const pkt=this.clean(m,m.from,m.name,m.av);if(pkt)this.heard(pkt);}
+        return;
+      }
       if(m.type==='signal'){
         if(this.host) {
           if(!c.ready || !peerRE.test(m.to) || id===m.to)return;
@@ -204,18 +213,17 @@ class Room {
   }
   admit(id) {
     const c=this.requests.get(id);if(!c?.open)return;
-    if([...this.channels.values()].filter(x=>x.admitted).length>=MAX-1)return this.reject(c,'會議已滿，最多 4 人。');
     this.requests.delete(id);c.admitted=true;c.send({type:'admit',proof:c.proof});this.waiting();
     this.later(()=>{if(!c.ready)c.close();},15000);
   }
   publish() {
-    const users=[{id:this.id,name:this.name}];
-    for(const [id,c] of this.channels)if(c.ready&&c.open)users.push({id,name:c.name});
+    const users=[{id:this.id,name:this.name,avatar:this.av}];
+    for(const [id,c] of this.channels)if(c.ready&&c.open)users.push({id,name:c.name,avatar:c.av});
     for(const c of this.channels.values())if(c.ready&&c.open)c.send({type:'roster',people:users});
     this.roster(users);
   }
   roster(users) {
-    if(!Array.isArray(users)||users.length>MAX||!users.some(u=>u.id===this.id)||users.some(u=>!peerRE.test(u.id)))return;
+    if(!Array.isArray(users)||!users.some(u=>u.id===this.id)||users.some(u=>!peerRE.test(u.id)))return;
     this.people=users;
     if(!this.started&&users.length>1){
       this.started=Date.now();
@@ -230,12 +238,12 @@ class Room {
       this.links.delete(id);l.pc.close();this.dropTile(id);
     }
     for(const user of users) {
-      this.tile(user.id,validName(user.name));
+      this.tile(user.id,validName(user.name),user.avatar);
       if(user.id!==this.id&&!this.links.has(user.id))this.pair(user.id);
     }
     this.update();
     this.status(users.length===1?'等候其他人加入':users.length+' 人在會議中');
-    this.box.querySelector('[data-invite]').hidden=!this.host;
+    this.renderPanel();
   }
   forward(from,to,packet) {
     const channel=this.channels.get(this.host?to:this.owner);
@@ -314,7 +322,6 @@ class Room {
         this.local[i]=new MediaStream([track]);
         track.onended=()=>{if(this.local[i]?.getTracks()[0]===track){this.local[i]=null;this.changed();}};
       }
-      if(indices.includes(2))this.minimize(true);
     } catch(e) {
       if(this.dead)return;
       const n=indices.map(i=>labels[i]).join('與');
@@ -323,42 +330,123 @@ class Room {
   }
   mount() {
     const b=this.box;
-    b.hidden=false;b.className='stage';
-    b.innerHTML='<div class="call-head"><div><b>研究會議</b><span data-status role="status">正在連線…</span><span data-time></span></div><div><button data-meet="stage" aria-label="切換大小" title="切換大小">'+glyph('view')+'</button><button data-meet="min" aria-label="縮小會議" title="縮小會議">'+glyph('min')+'</button></div></div>'+
-      '<div data-waiting></div><div data-hint role="status"></div>'+
-      '<div class="call-grid"></div>'+
-      '<div class="call-actions">'+kinds.map((key,i)=>'<button data-meet="toggle" data-who="'+i+'"></button>').join('')+
-      '<button class="hangup" data-meet="leave">'+glyph('end')+'<span>'+(this.host?'結束':'離開')+'</span></button></div>'+
-      '<div data-invite hidden><label class="ls-link" hidden>會議連結<input readonly spellcheck="false" autocomplete="off" aria-label="會議連結"></label><button data-meet="copy">'+glyph('copy')+'複製會議連結</button>'+
-      (services.team(this.project)?'<button data-meet="ring">'+glyph('phone')+'呼叫組員</button>':'')+'</div>'+
-      '<div class="call-note">僅將連結傳給信任的人。主持人離開後會議結束。</div>';
-    this.grid=b.querySelector('.call-grid');
-    this.tile(this.id,this.name);
-    this.box.querySelector('[data-meet=min]').focus({preventScroll:true});
+    b.hidden=false;b.className='full';
+    this.pane=null;this.chat=[];this.unread=0;
+    const ctl=kinds.map((key,i)=>'<button class="mt-btn" data-meet="toggle" data-who="'+i+'"></button>').join('');
+    const end=this.host?'結束會議':'離開會議';
+    b.innerHTML='<div class="mt-top"><div class="mt-title"><b>會議</b><span data-status role="status">正在連線…</span></div>'+
+      '<button class="mt-ico" data-meet="min" aria-label="縮小會議" title="縮小，繼續使用網站">'+glyph('min')+'</button></div>'+
+      '<div class="mt-body"><div class="mt-stage"><div data-waiting class="mt-wait"></div><div data-hint role="status" class="mt-hint"></div><div class="mt-toasts"></div><div class="call-grid"></div></div><aside class="mt-panel" hidden></aside></div>'+
+      '<div class="mt-react" hidden>'+REACTS.map(e=>'<button data-meet="react" data-who="'+e+'" aria-label="送出 '+e+'">'+e+'</button>').join('')+'</div>'+
+      '<div class="mt-bar"><div class="mt-left"><span data-time></span></div>'+
+      '<div class="mt-ctl">'+ctl+'<button class="mt-btn" data-meet="reacts" aria-label="表情" title="送出表情">'+glyph('smile')+'</button>'+
+      '<button class="mt-btn hangup" data-meet="leave" aria-label="'+end+'" title="'+end+'">'+glyph('end')+'</button></div>'+
+      '<div class="mt-right"><button class="mt-ico" data-meet="panel" data-who="info" aria-label="會議資訊" title="會議資訊與邀請連結">'+glyph('info')+'</button>'+
+      '<button class="mt-ico" data-meet="panel" data-who="people" aria-label="參與者" title="參與者">'+glyph('people')+'<i data-badge="people" hidden></i></button>'+
+      '<button class="mt-ico" data-meet="panel" data-who="chat" aria-label="聊天" title="聊天">'+glyph('chat')+'<i data-badge="chat" hidden></i></button></div></div>';
+    this.grid=b.querySelector('.call-grid');this.panel=b.querySelector('.mt-panel');
+    const now=new Date();b.querySelector('[data-time]').textContent=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    this.tile(this.id,this.name,this.av);
+    b.querySelector('[data-meet=min]').focus({preventScroll:true});
     this.update();
   }
   status(msg) {if(!this.dead)this.box.querySelector('[data-status]').textContent=msg;}
   hint(msg) {if(!this.dead)this.box.querySelector('[data-hint]').textContent=msg;}
+  link() {return location.origin+location.pathname+'#/meet/'+this.token;}
   waiting() {
     if(this.dead)return;
-    const p=this.box.querySelector('[data-waiting]');
-    p.innerHTML=[...this.requests].map(([id,c])=>'<div><span>'+services.esc(c.name)+' 想加入</span><button data-meet="reject" data-who="'+id+'">拒絕</button><button data-meet="admit" data-who="'+id+'">允許</button></div>').join('');
+    const esc=services.esc;
+    this.box.querySelector('[data-waiting]').innerHTML=[...this.requests].map(([id,c])=>'<div class="mt-req"><span><b>'+esc(c.name)+'</b> 想加入會議</span><button class="mt-pill" data-meet="reject" data-who="'+id+'">拒絕</button><button class="mt-pill ok" data-meet="admit" data-who="'+id+'">允許</button></div>').join('');
+    this.renderPanel();
   }
-  tile(id,name) {
+  openPanel(which) {this.pane=this.pane===which?null:which;if(this.pane==='chat')this.unread=0;this.renderPanel();if(this.pane==='chat')this.panel.querySelector('input')?.focus({preventScroll:true});}
+  renderPanel() {
+    if(this.dead)return;
+    const esc=services.esc,p=this.panel;
+    this.box.querySelectorAll('[data-meet=panel]').forEach(x=>x.classList.toggle('on',x.dataset.who===this.pane));
+    const setBadge=(k,n)=>{const i=this.box.querySelector('[data-badge='+k+']');i.hidden=!n;i.textContent=n>9?'9+':n;};
+    setBadge('people',this.requests.size);setBadge('chat',this.pane==='chat'?0:this.unread);
+    this.box.classList.toggle('panel-open',!!this.pane);
+    if(!this.pane){p.hidden=true;p.replaceChildren();return;}
+    p.hidden=false;
+    const head=t=>'<div class="mp-head"><b>'+t+'</b><button class="mt-ico" data-meet="panel" data-who="'+this.pane+'" aria-label="關閉">'+glyph('x')+'</button></div>';
+    if(this.pane==='info') {
+      p.innerHTML=head('會議資訊')+(this.host
+        ?(this.active?'<p>把連結傳給要加入的人，對方加入前會先問你。</p><input class="field mt-link" readonly spellcheck="false" value="'+esc(this.link())+'" aria-label="會議連結"><button class="btn mt-wide" data-meet="copy">'+glyph('copy')+'<span>複製連結</span></button>'+
+          (services.team(this.project)?'<button class="btn soft mt-wide" data-meet="ring" '+(this.ringing?'disabled':'')+'>'+glyph('phone')+'<span>'+(this.ringing?'已呼叫組員':'呼叫專案組員')+'</span></button>':''):'<p>正在建立會議連結…</p>')
+        :'<p>你是受邀加入的成員，要邀請其他人請找主持人拿連結。</p>');
+      const f=p.querySelector('.mt-link');if(f)f.onfocus=f.onclick=()=>f.select();
+    } else if(this.pane==='people') {
+      const req=[...this.requests].map(([id,c])=>'<li><span class="mp-av">'+face(c.av,32)+'</span><span class="mp-nm">'+esc(c.name)+'<small>等候加入</small></span><button class="mt-pill" data-meet="reject" data-who="'+id+'">拒絕</button><button class="mt-pill ok" data-meet="admit" data-who="'+id+'">允許</button></li>').join('');
+      const ppl=(this.people.length?this.people:[{id:this.id,name:this.name,avatar:this.av}]).map(u=>{
+        const nm=validName(u.name);
+        return '<li><span class="mp-av">'+face(u.avatar,32)+'</span><span class="mp-nm">'+esc(nm)+(u.id===this.id?'（你）':'')+(u.id===this.owner?'<small>主持人</small>':'')+'</span>'+
+          (this.host&&u.id!==this.id?'<button class="mt-pill" data-meet="remove" data-who="'+u.id+'">移除</button>':'')+'</li>';
+      }).join('');
+      p.innerHTML=head('參與者')+(req?'<div class="mp-sec">等候加入</div><ul class="mp-list">'+req+'</ul>':'')+'<div class="mp-sec">會議中 · '+Math.max(1,this.people.length)+' 人</div><ul class="mp-list">'+ppl+'</ul>';
+    } else {
+      p.innerHTML=head('聊天')+'<div class="mp-chat" aria-live="polite">'+(this.chat.length?'':'<p class="mp-empty">訊息只有會議中的人看得到，離開會議後就會消失。</p>')+'</div>'+
+        '<div class="mp-stickers" hidden>'+STICKERS.map(s=>'<button data-meet="sticker" data-who="'+s+'" aria-label="貼圖 '+s+'">'+s+'</button>').join('')+'</div>'+
+        '<form class="mp-send" id="mt-chat"><button type="button" class="mt-ico" data-meet="stickers" aria-label="貼圖" title="貼圖">'+glyph('smile')+'</button><input name="text" maxlength="500" autocomplete="off" placeholder="傳送訊息給所有人" aria-label="訊息"><button class="mt-ico send" aria-label="送出">'+glyph('send')+'</button></form>';
+      const list=p.querySelector('.mp-chat');this.chat.forEach(m=>list.insertAdjacentHTML('beforeend',this.chatRow(m)));list.scrollTop=list.scrollHeight;
+    }
+  }
+  chatRow(m) {
+    const esc=services.esc,d=new Date(m.t);
+    const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    return '<div class="cm'+(m.from===this.id?' mine':'')+'"><span class="cm-av">'+face(m.av,28)+'</span><div class="cm-b"><div class="cm-h"><b>'+esc(m.from===this.id?'你':m.name)+'</b><small>'+t+'</small></div>'+(m.sticker?'<div class="cm-st">'+m.sticker+'</div>':'<p>'+esc(m.text)+'</p>')+'</div></div>';
+  }
+  clean(m,from,name,av) {
+    const base={type:m.type,from,name:validName(name),av:clampAv(av),t:Date.now()};
+    if(m.type==='chat'){
+      if(typeof m.sticker==='string'&&STICKERS.includes(m.sticker))return {...base,sticker:m.sticker};
+      const text=String(m.text||'').replace(/[\u0000-\u0008\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,500);
+      return text?{...base,text}:null;
+    }
+    if(m.type==='react'&&REACTS.includes(m.emoji))return {...base,emoji:m.emoji};
+    return null;
+  }
+  relay(pkt,except) {
+    for(const [id,c] of this.channels)if(id!==except&&c.admitted&&c.ready&&c.open)c.send(pkt);
+  }
+  say(raw) {
+    if(this.dead||!this.active)return services.toast('連線完成後才能傳訊息');
+    const pkt=this.clean(raw,this.id,this.name,this.av);if(!pkt)return;
+    if(this.host)this.relay(pkt,null);
+    else {const c=this.channels.get(this.owner);if(c?.open&&c.admitted)c.send({type:raw.type,text:raw.text,sticker:raw.sticker,emoji:raw.emoji});}
+    this.heard(pkt);
+  }
+  heard(m) {
+    if(this.dead)return;
+    if(m.type==='react')return this.fly(m);
+    this.chat.push(m);if(this.chat.length>300)this.chat.shift();
+    const list=this.pane==='chat'&&this.panel.querySelector('.mp-chat');
+    if(list){list.querySelector('.mp-empty')?.remove();list.insertAdjacentHTML('beforeend',this.chatRow(m));list.scrollTop=list.scrollHeight;}
+    else if(m.from!==this.id){
+      this.unread++;this.renderPanel();
+      const box=this.box.querySelector('.mt-toasts');const el=document.createElement('button');
+      el.className='mt-toast';el.dataset.meet='panel';el.dataset.who='chat';
+      el.innerHTML='<b></b><span></span>';el.querySelector('b').textContent=m.name;el.querySelector('span').textContent=m.sticker||m.text;
+      box.append(el);while(box.children.length>3)box.firstChild.remove();
+      this.later(()=>el.remove(),5000);
+    }
+  }
+  fly(m) {
+    const stage=this.box.querySelector('.mt-stage');const el=document.createElement('div');
+    el.className='mt-fly';el.style.left=(12+Math.random()*60)+'%';
+    el.innerHTML='<span></span><small></small>';el.querySelector('span').textContent=m.emoji;el.querySelector('small').textContent=m.from===this.id?'你':m.name;
+    stage.append(el);setTimeout(()=>el.remove(),3200);
+  }
+  tile(id,name,av=0) {
     if(this.tiles.has(id))return;
     const card=document.createElement('div');card.className='call-tile';
-    card.innerHTML='<b data-initial></b><video muted playsinline autoplay></video><span data-who-label></span>';
-    card.querySelector('b').textContent=Array.from(name)[0];
+    card.innerHTML='<div class="mt-face"><b data-initial>'+face(av,96)+'</b><em></em></div><video muted playsinline autoplay></video><span data-who-label></span><i class="mt-muted" hidden>'+glyph('mic',true)+'</i>';
+    if(!services.avatarHtml)card.querySelector('b').textContent=Array.from(name)[0];
+    card.querySelector('em').textContent=name;
     const screen=document.createElement('div');screen.className='call-display';screen.hidden=true;
-    screen.innerHTML='<video muted playsinline autoplay></video><span></span><button data-meet="expand" aria-label="放大分享畫面">'+glyph('view')+'</button>';
-    screen.querySelector('span').textContent=name+' 的螢幕';
+    screen.innerHTML='<video muted playsinline autoplay></video><span></span><button data-meet="expand" aria-label="放大這個分享畫面">'+glyph('view')+'</button>';
+    screen.querySelector('span').textContent=name+' 正在分享螢幕';
     screen.querySelector('button').dataset.who=id;
-    if(this.host&&id!==this.id) {
-      const remove=document.createElement('button');
-      remove.dataset.meet='remove';remove.dataset.who=id;
-      remove.setAttribute('aria-label','移除 '+name);remove.title='移除 '+name;
-      remove.textContent='移除';card.appendChild(remove);
-    }
     const audio=document.createElement('audio');audio.autoplay=true;
     this.grid.prepend(screen);this.grid.append(card,audio);
     this.tiles.set(id,{card,name,screen,audio});
@@ -373,9 +461,9 @@ class Room {
     el.srcObject=stream;
     if(stream)el.play().catch(e=>{
       if(!this.dead&&e.name==='NotAllowedError'&&!this.box.querySelector('[data-sound]')){
-        const btn=document.createElement('button');btn.textContent='播放通話聲音';btn.dataset.sound='';
+        const btn=document.createElement('button');btn.className='mt-pill ok mt-sound';btn.textContent='點這裡播放通話聲音';btn.dataset.sound='';
         btn.onclick=()=>{this.grid.querySelectorAll('audio,video').forEach(v=>{if(v.srcObject)v.play().catch(()=>{});});btn.remove();};
-        this.grid.before(btn);
+        this.box.querySelector('.mt-stage').append(btn);
       }
     });
   }
@@ -384,23 +472,24 @@ class Room {
     kinds.forEach((key,i)=>{
       const button=this.box.querySelector('[data-meet=toggle][data-who="'+i+'"]');
       const on=!!this.local[i];
-      const label=this.busy.has(i)?'授權中':i===2?(on?'停止分享':'分享螢幕'):i===1?(on?'關閉鏡頭':'開啟鏡頭'):(on?'靜音':'開啟麥克風');
-      button.innerHTML=glyph(key,i!==2&&!on)+'<span>'+label+'</span>';
+      const label=this.busy.has(i)?'等待授權…':i===2?(on?'停止分享螢幕':'分享螢幕'):i===1?(on?'關閉鏡頭':'開啟鏡頭'):(on?'關閉麥克風':'開啟麥克風');
+      button.innerHTML=glyph(key,i!==2&&!on);
       button.setAttribute('aria-label',label);button.title=label;button.setAttribute('aria-pressed',on);
+      button.classList.toggle('off',i!==2&&!on);button.classList.toggle('on',i===2&&on);
       button.disabled=this.busy.has(i)||(i===2&&!displayOK());
     });
-    this.box.classList.toggle('sharing',!!this.local[2]);
-    this.grid.classList.toggle('multi',this.tiles.size>1);
-    this.grid.dataset.count=this.tiles.size;
+    const n=this.tiles.size;
+    this.grid.dataset.count=n>9?'many':n;
     for(const [id,t] of this.tiles){
       const mine=id===this.id;const link=this.links.get(id);
       if(!mine&&!link)continue;
       const sources=mine?this.local:link.remote;
       const on=mine?this.local.map(Boolean):link.on;
       const connected=mine||link.pc.connectionState==='connected';
-      t.card.querySelector('[data-who-label]').textContent=t.name+(mine?'（你）':'')+(!connected?' · '+(link.pc.connectionState==='failed'?'連線失敗':'連線中'):!on[0]?' · 已靜音':'');
+      t.card.querySelector('[data-who-label]').textContent=t.name+(mine?'（你）':'')+(!connected?' · '+(link.pc.connectionState==='failed'?'連線失敗':'連線中'):'');
+      t.card.querySelector('.mt-muted').hidden=!connected||!!on[0];
       const video=t.card.querySelector('video');
-      video.hidden=!on[1];t.screen.hidden=!on[2];
+      video.hidden=!on[1];t.card.classList.toggle('cam-on',!!on[1]);t.screen.hidden=!on[2];
       this.play(video,on[1]?sources[1]||null:null);
       this.play(t.screen.querySelector('video'),on[2]?sources[2]||null:null);
       if(!mine)this.play(t.audio,on[0]?sources[0]||null:null);
@@ -410,53 +499,42 @@ class Room {
       this.tiles.forEach(t=>t.screen.classList.remove('focus-view'));
       displays[0]?.screen.classList.add('focus-view');
     }
-    if(!displays.length)this.box.classList.remove('expanded');
     this.grid.classList.toggle('has-screen',!!displays.length);
   }
   minimize(flag) {
     if(this.dead)return;
-    this.box.classList.toggle('mini',flag);this.box.classList.remove('expanded');
-    this.box.classList.toggle('stage',!flag);
-    this.box.querySelector('[data-meet=stage]').hidden=flag;
+    this.box.classList.toggle('mini',flag);this.box.classList.toggle('full',!flag);
+    if(flag){this.pane=null;this.renderPanel();this.box.querySelector('.mt-react').hidden=true;}
     const btn=this.box.querySelector('[data-meet=min]');
-    btn.title=flag?'展開會議':'縮小會議';
-    btn.innerHTML=glyph(flag?'view':'min');btn.setAttribute('aria-label',flag?'展開會議':'縮小會議');
+    const label=flag?'展開會議':'縮小會議';
+    btn.title=flag?'展開會議':'縮小，繼續使用網站';btn.innerHTML=glyph(flag?'view':'min');btn.setAttribute('aria-label',label);
   }
   async command(act,id) {
     if(act==='toggle')this.toggle(+id);
     if(act==='min')this.minimize(!this.box.classList.contains('mini'));
-    if(act==='stage'){this.box.classList.remove('expanded');this.box.classList.toggle('stage');}
+    if(act==='panel'){if(this.box.classList.contains('mini'))this.minimize(false);this.openPanel(id);}
+    if(act==='reacts'){const r=this.box.querySelector('.mt-react');r.hidden=!r.hidden;}
+    if(act==='react'){this.say({type:'react',emoji:id});this.box.querySelector('.mt-react').hidden=true;}
+    if(act==='stickers'){const s=this.panel.querySelector('.mp-stickers');if(s)s.hidden=!s.hidden;}
+    if(act==='sticker'){this.say({type:'chat',sticker:id});const s=this.panel.querySelector('.mp-stickers');if(s)s.hidden=true;}
     if(act==='expand'){
       const tile=this.tiles.get(id);if(!tile)return;
-      if(!tile.screen.classList.contains('focus-view')){
-        this.tiles.forEach(t=>t.screen.classList.remove('focus-view'));
-        tile.screen.classList.add('focus-view');this.box.classList.add('stage');
-      }else if(this.box.classList.contains('stage')){
-        this.box.classList.toggle('expanded');
-      }else this.box.classList.add('stage');
+      this.tiles.forEach(t=>t.screen.classList.remove('focus-view'));
+      tile.screen.classList.add('focus-view');
     }
     if(act==='copy'&&this.host&&this.active){
-      const link=location.origin+location.pathname+'#/meet/'+this.token;
-      const button=this.box.querySelector('[data-meet=copy]');
-      const field=this.box.querySelector('.ls-link input');
-      field.value=link;
-      field.parentElement.hidden=false;
-      field.onfocus=field.onclick=()=>field.select();
+      const link=this.link();
+      const field=this.panel.querySelector('.mt-link');const label=this.panel.querySelector('[data-meet=copy] span');
       let copied=false;
       try {
-        if(navigator.clipboard?.writeText){
-          await navigator.clipboard.writeText(link);
-          copied=true;
-        }else{
-          field.focus();field.select();
-          copied=document.execCommand('copy');
-        }
+        if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(link);copied=true;}
+        else if(field){field.focus();field.select();copied=document.execCommand('copy');}
       } catch {}
       if(this.dead)return;
-      field.focus();field.select();
-      button.textContent=copied?'已複製連結':'請手動複製';
-      services.toast(copied?'已複製會議連結。也可以直接選取連結複製。':'連結已選取，請手動複製後傳給對方。');
-      this.later(()=>{button.innerHTML=glyph('copy')+'複製會議連結';},2300);
+      field?.focus();field?.select();
+      if(label)label.textContent=copied?'已複製':'請手動複製上面的連結';
+      services.toast(copied?'已複製會議連結':'連結已選取，請手動複製後傳給對方');
+      this.later(()=>{const l=this.panel.querySelector('[data-meet=copy] span');if(l)l.textContent='複製連結';},2300);
     }
     if(act==='remove'&&this.host){
       const c=this.channels.get(id);
@@ -465,14 +543,14 @@ class Room {
     if(act==='admit')this.admit(id);
     if(act==='reject'&&this.requests.has(id))this.reject(this.requests.get(id));
     if(act==='leave')this.end(this.host?'已結束會議':'已離開會議');
-    if(act==='ring'&&this.host&&this.active){
-      const button=this.box.querySelector('[data-meet=ring]');button.disabled=true;
+    if(act==='ring'&&this.host&&this.active&&!this.ringing){
+      this.ringing=true;this.renderPanel();
       this.rang=true;this.hint('正在呼叫共用專案的組員…');
       try {
         await services.ring(this.project,this.token);
-        this.hint('已發出邀請，90 秒內開著網站的組員可接聽。');
-        this.later(()=>{button.disabled=false;this.hint('');services.cancel(this.project,this.token);},90000);
-      }catch{this.hint('無法呼叫，請改用會議連結邀請組員。');button.disabled=false;}
+        this.hint('已發出邀請，90 秒內開著網站的組員可以接聽。');
+        this.later(()=>{this.ringing=false;this.renderPanel();this.hint('');services.cancel(this.project,this.token);},90000);
+      }catch{this.hint('無法呼叫，請改用會議連結邀請組員。');this.ringing=false;this.renderPanel();}
     }
   }
   end(msg) {

@@ -918,7 +918,7 @@ const reasonOf = r => r.why ? `符合你的興趣：${r.why}` : r.because ? `因
 const NAV = [
   { h: '#/library', n: '我的書庫', i: 'book', g: 'mine' },
   { h: '#/projects', n: '我的專案', i: 'folder', g: 'mine' },
-  { h: '#/meet', n: '研究會議', i: 'video', g: 'mine' },
+  { h: '#/meet', n: '會議', i: 'video', g: 'mine' },
   { h: '#/today', n: '今日', i: 'today' },
   { h: '#/foryou', n: '為你推薦', i: 'star' },
   { h: '#/charts', n: '排行榜', i: 'chart' },
@@ -954,7 +954,7 @@ function render() {
     else if (r === 'category') { [title, html] = pageCategory(parts[1]); back = true; }
     else if (r === 'search') { if (changed && (qs.has('pdf')||qs.has('top')||qs.has('new')||qs.has('review'))) { ui.f = DEF_F(); ui.scope='site'; ui.f.pdf=qs.has('pdf'); ui.f.top=qs.has('top'); ui.f.review=qs.has('review'); if(qs.has('new'))ui.f.sort='new'; ui.q = ''; ui.delta=false; } [title, html] = pageSearch(); }
     else if (r === 'library') [title, html] = pageLibrary();
-    else if (r === 'meet') [title, html] = window.LitMeet?.meetingPage(parts[1]) || ['研究會議','<p>會議元件尚未載入，請重新整理網頁。</p>'];
+    else if (r === 'meet') [title, html] = window.LitMeet?.meetingPage(parts[1]) || ['會議','<p>會議元件尚未載入，請重新整理網頁。</p>'];
     else if (r === 'projects') [title, html] = pageProjects();
     else if (r === 'project') { const pid = decodeURIComponent(parts[1] || ''); [title, html] = parts[2] === 'table' || parts[2] === 'matrix' ? pageTable(pid) : pageProject(pid); back = true; }
     else if (r === 'explore') [title, html] = pageExplore();
@@ -1052,7 +1052,7 @@ function pageToday() {
   return ['今日探索',`<div class="discover">
     <div class="discover-head"><div><div class="eyebrow" data-noi18n>${esc(date)}</div><h2>今日探索</h2></div>
     <form data-form="quick-find" role="search">${icon('search')}<input type="search" placeholder="搜尋文獻、作者或 DOI" name="query" aria-label="搜尋文獻、作者或 DOI" maxlength="500" required><button type="submit" aria-label="搜尋">${icon('arrow')}</button></form>
-    <button class="meet-home" data-meet="open" aria-label="研究會議">${icon('video')}<span>開會</span></button>
+    <button class="meet-home" data-meet="open" aria-label="開會議">${icon('video')}<span>開會議</span></button>
     <a class="avatar" href="#/account" aria-label="我的帳號">${avatar(me().avatar,39)}</a></div>
     ${resume || recent ? `<div class="resume-bar">${resume || ''}${recent || ''}</div>` : ''}
     ${watchStrip()}
@@ -1738,7 +1738,7 @@ function projList(pid, all) {
   return Object.entries(p.items).filter(([, f]) => all || !ui.pjFolder || (ui.pjFolder === '_none' ? !f : f === ui.pjFolder)).map(([id]) => BYID.get(id)).filter(Boolean);
 }
 function pageProjects() {
-  let h = `<div class="page-head"><div><div class="eyebrow">整理</div><h2>專案</h2></div><div class="hstack"><button class="btn" data-meet="open">${icon('video')}研究會議</button><button class="btn" data-action="pj-new">${icon('plus')}新增專案</button></div></div>
+  let h = `<div class="page-head"><div><div class="eyebrow">整理</div><h2>專案</h2></div><div class="hstack"><button class="btn" data-meet="open">${icon('video')}會議</button><button class="btn" data-action="pj-new">${icon('plus')}新增專案</button></div></div>
   <p class="muted" style="margin:-6px 0 18px">把為同一篇論文、報告或計畫找的參考文獻放在一起，用資料夾分類，一鍵輸出 APA 參考文獻。</p>
   <form class="pj-join" data-form="pj-join">${icon('user')}<div class="pj-join-t"><b>加入組員的專案</b><small>把組員傳給你的邀請連結貼上來，就能直接加入${AUTH.user ? '' : '（需要先登入）'}</small></div><input class="field" name="link" placeholder="貼上邀請連結，例如 https://judy7113.github.io/litsearch/#/join/…" autocomplete="off"><button class="btn" type="submit">加入</button></form>`;
   if (!allProj().length) return ['專案', h + `<div class="empty">${icon('folder')}<h4>還沒有專案</h4><p>例如建立「碩士論文第二章」「專利知識圖譜計畫」，再把書庫裡的文獻或電腦裡的 PDF 放進去。</p><p class="mt"><button class="btn" data-action="pj-new">${icon('plus')}建立第一個專案</button></p></div>`];
@@ -2383,7 +2383,7 @@ function guideHtml() {
       ['搜尋', '搜尋網站內的文獻，可依分類、年份、期刊、免費全文、有 PDF、未讀篩選與排序。快捷鍵 <kbd>/</kbd> 開搜尋頁，<kbd>Ctrl K</kbd> 在任何頁面快速搜尋與跳頁。'],
       ['搜尋文獻：本站收錄／學術資料庫', '「搜尋文獻」上方可切換：「本站收錄」只找網站收錄的文獻，打字就即時篩選；「學術資料庫」連到 OpenAlex（收錄超過兩億篇論文），<b>可以直接輸入中文</b>，系統先翻成英文再查（機器翻譯，請人工確認），按 Enter 搜尋。可以設定年份範圍（例如 2020–2027）、限定期刊、研究方法（問卷、質性、實驗、個案、文獻回顧等，依標題與摘要關鍵字判斷）、文獻類型（期刊、研討會、回顧、學位論文等）、最少引用次數與只看免費全文。看到喜歡的按「收藏」收進書庫。在本站找不到時，結果下方也有「搜尋學術資料庫」按鈕。'],
       ['追蹤搜尋', '在站內搜尋按「儲存搜尋」。這台裝置的首頁會顯示新增篇數，打開後可以只看新增，再按「標記已查看」。'],
-      ['研究會議與螢幕分享', '首頁按「開會」或到專案直接選擇視訊、語音、分享螢幕。複製連結邀請最多 3 人，逐一允許加入。共用專案的主持人還可按「呼叫組員」，向在線成員送出 90 秒邀請。縮小後可繼續讀文獻。這是網路通話，不會撥打手機號碼。分享畫面請用電腦瀏覽器，必須自行選取分享範圍。'],
+      ['會議與螢幕分享', '首頁按「開會議」或到專案按「開會議」，會直接進入通話畫面；剛進去時麥克風和鏡頭都是關的，需要時再按下方按鈕開啟或分享螢幕。按右下「會議資訊」複製連結給組員，對方加入前會先問你。會議裡可以打字聊天、傳貼圖和表情。按右上「縮小」可以一邊開會一邊看文獻。分享螢幕請用電腦瀏覽器。'],
       ['整理表與會議稿', '從搜尋結果或比較頁建立新的個人專案，可選擇是否擷取摘要原句。打開專案裡的「會議整理稿」可複製或下載所選日期範圍的筆記。'],
       ['批次匯入', '「新增文獻」可一次貼入 30 個 DOI，或從 RIS、BibTeX 文件讀取 DOI。缺少 DOI 的文獻請另行新增。'],
       ['新增文獻', '已經知道是哪一篇：貼 DOI、出版社或 arXiv 連結自動補齊書目，或手動輸入；也可以匯入電腦裡的 PDF。'],
@@ -3201,7 +3201,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => !S.t
 
 /* ================= 啟動 ================= */
 window.LitMeet?.init({
-  name:()=>me().name,esc,toast,render,copyText,loadScript,
+  name:()=>me().name,avatar:()=>+me().avatar||0,avatarHtml:(n,s)=>avatar(n,s),esc,toast,render,copyText,loadScript,
   team:id=>isTeam(projById(id)),
   async ring(id,token) {
     const uid=AUTH.user?.uid;
