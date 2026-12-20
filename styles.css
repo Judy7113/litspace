@@ -1239,3 +1239,4 @@ textarea.draft { min-height:42vh; font-size:14px }
   .hero h2 { font-size:25px }
   .hero-art { opacity:.38; width:100%; -webkit-mask-image:linear-gradient(180deg,transparent,#000 70%); mask-image:linear-gradient(180deg,transparent,#000 70%) }
 }
+.lib-filt { margin-top:14px }
