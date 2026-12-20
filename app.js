@@ -975,13 +975,31 @@ function renderCmpBar() {
 function hydrateIcons() { document.querySelectorAll('.i[data-i]').forEach(el => { el.innerHTML = `<svg viewBox="0 0 24 24">${P[el.dataset.i]}</svg>`; el.removeAttribute('data-i'); }); }
 
 /* ================= 今日 ================= */
+/* 專題卡的抽象線條圖：像期刊封面，不用卡通插圖 */
+function spotArt(kind) {
+  const W = 520, H = 300; let g = '';
+  if (kind === 'creative') {
+    // 兩組同心圓交疊：人與 AI 的協作
+    for (let i = 0; i < 9; i++) { const r = 30 + i * 17; g += `<circle cx="300" cy="150" r="${r}" opacity="${(0.55 - i * 0.05).toFixed(2)}"/><circle cx="395" cy="150" r="${r}" opacity="${(0.55 - i * 0.05).toFixed(2)}"/>`; }
+    g += '<path d="M347.5 60 L347.5 240" stroke-dasharray="2 6" opacity=".6"/><circle cx="347.5" cy="150" r="4" fill="currentColor" stroke="none"/>';
+  } else {
+    // 節點網絡與網格：專利與知識圖譜
+    let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    for (let x = 180; x <= W; x += 34) g += `<path d="M${x} 0V${H}" opacity=".12"/>`;
+    for (let y = 14; y <= H; y += 34) g += `<path d="M180 ${y}H${W}" opacity=".12"/>`;
+    const P = Array.from({ length: 16 }, () => [220 + rnd() * 280, 30 + rnd() * 240]);
+    P.forEach((p, i) => P.slice(i + 1).forEach(q => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < 105) g += `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}" opacity="${(0.75 - d / 160).toFixed(2)}"/>`; }));
+    P.forEach((p, i) => g += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i % 5 === 0 ? 5 : 2.6}" fill="${i % 5 === 0 ? 'currentColor' : 'none'}" opacity="${i % 5 === 0 ? 1 : .8}"/>`);
+  }
+  return `<svg class="spot-art" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1">${g}</svg>`;
+}
 function pageToday() {
   const d = new Date();
   const date = d.toLocaleDateString(LOC, { month: 'long', day: 'numeric', weekday: 'long' });
   const topic = (k, art, headline, short) => {
     const count = ALL.filter(a => a.cat === k).length;
     return `<a href="#/category/${k}" class="spot ${art}">
-      <img src="artwork/${art}.webp" alt="" fetchpriority="high">
+      ${spotArt(art)}
       <div><span>精選專題 · ${count} 篇</span><h3>${headline}</h3><p>${short}</p></div><strong>探索專題 ${icon('arrow')}</strong>
     </a>`;
   };
@@ -1016,7 +1034,7 @@ function pageToday() {
     ${watchStrip()}
     <div class="spot-pair">${topic('creativity','creative','人機協作創意','探索 AI 如何影響創作')}${topic('patent','patent','專利與知識圖譜','發掘新技術機會')}</div>
     <section class="topic-rail"><div class="discover-title"><h3>熱門主題</h3><a href="#/categories">所有分類 ${icon('arrow')}</a></div>
-    <div class="topic-links">${[['agent','AI Agent'],['genai','生成式 AI'],['theory','AI 理論'],['decision','AI 決策'],['ethics','AI 倫理'],['token','數位金融']].map(([k,title],i)=>`<a href="#/category/${k}"><img src="artwork/topic${i}.webp" alt=""><span>${title}</span></a>`).join('')}</div></section>
+    <div class="topic-links">${[['agent','AI Agent'],['genai','生成式 AI'],['theory','AI 理論'],['decision','AI 決策'],['ethics','AI 倫理'],['token','數位金融']].map(([k,title],i)=>`<a href="#/category/${k}" style="--tone:${(CATS[k] || CATS.other).tone}"><i class="tp-ic">${icon((CATS[k] || CATS.other).icon)}</i><span>${title}</span></a>`).join('')}</div></section>
     ${group('為你推薦','#/foryou',recommend)}
     ${group('本週新文獻','#/charts?tab=week',weekly,WK.updated?'更新於 '+WK.updated:'')}
     ${!fy.hasI ? `<div class="tune-row">${icon('star')}<span>想看更貼近你研究的文獻？</span><button class="btn soft" data-action="int-open">選擇研究興趣</button></div>`:''}

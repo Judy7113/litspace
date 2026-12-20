@@ -1136,3 +1136,19 @@ textarea.draft { min-height:42vh; font-size:14px }
 @media(max-width:1120px){.spot p{max-width:9em}}
 @media(max-width:700px){.spot p{max-width:8em}.spot h3{font-size:20px}}
 @media(max-width:385px){.spot h3{font-size:18px}}
+/* 今日：專題卡改成深色期刊封面風格＋抽象線條，取代卡通插圖 */
+.spot { color:#fff; box-shadow:0 1px 0 rgba(255,255,255,.06) inset }
+.spot.creative { background:linear-gradient(135deg,#1c1a36 0%,#2c2556 55%,#3d3274 100%); --ink:#c9c2ff }
+.spot.patent { background:linear-gradient(135deg,#0e1f2e 0%,#143246 55%,#1b4660 100%); --ink:#9fd3e8 }
+.spot .spot-art { position:absolute; inset:0 0 0 auto; width:78%; height:100%; z-index:-1; color:var(--ink); opacity:.85; mask-image:linear-gradient(to right,transparent 0%,#000 45%); transition:transform .6s cubic-bezier(.2,.7,.2,1) }
+.spot:hover .spot-art { transform:scale(1.04) }
+.spot h3 { color:#fff }
+.spot p { color:rgba(255,255,255,.72) }
+.spot span { color:var(--ink) }
+.spot strong { background:#fff; color:#151729 }
+.spot strong .i { color:#151729 }
+.topic-links a { gap:12px }
+.topic-links .tp-ic { flex:none; width:44px; height:44px; border-radius:13px; display:inline-flex; align-items:center; justify-content:center; color:var(--tone); background:color-mix(in srgb,var(--tone) 11%,var(--surface)); border:1px solid color-mix(in srgb,var(--tone) 20%,transparent); transition:transform .2s, background .2s }
+.topic-links .tp-ic .i { width:21px; height:21px; stroke-width:1.6 }
+.topic-links a:hover .tp-ic { transform:translateY(-2px); background:color-mix(in srgb,var(--tone) 18%,var(--surface)) }
+@media(max-width:700px){ .topic-links .tp-ic { width:38px; height:38px; border-radius:11px } .topic-links .tp-ic .i { width:18px; height:18px } }
