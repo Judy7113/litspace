@@ -3,3 +3,4 @@ node_modules/
 *.zip
 __pycache__/
 .DS_Store
+tools/.xref-cache/

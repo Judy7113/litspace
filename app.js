@@ -160,6 +160,19 @@ function avatar(n, size = 36, label) {
 const GUEST = 'litsearch-v2', PDFKEY = 'litsearch-pdfs';
 let KEY = GUEST;
 let S;
+/* 重複文獻合併後，舊編號自動轉到保留的那一筆（data.js 的 LS_ALIAS） */
+const ALIAS = window.LS_ALIAS || {};
+const canonId = id => ALIAS[id] != null ? String(ALIAS[id]) : String(id);
+function migrateIds(st) {
+  if (!st || !Object.keys(ALIAS).length) return;
+  const moveKeys = o => { if (!o) return; for (const k of Object.keys(o)) { const n = canonId(k); if (n === k) continue; if (o[n] == null) o[n] = o[k]; else if (typeof o[n] === 'object' && typeof o[k] === 'object') o[n] = { ...o[k], ...o[n] }; delete o[k]; } };
+  moveKeys(st.lib);
+  if (st.pdfs) for (const k of Object.keys(st.pdfs)) { const n = canonId(k); if (n === k) continue; if (!st.pdfs[n]) { st.pdfs[n] = st.pdfs[k]; DB.tx('pdf', 'readonly', x => x.get(k)).then(v => v && DB.tx('pdf', 'readwrite', x => x.put(v, n))).catch(() => {}); } delete st.pdfs[k]; }
+  const arr = a => a && [...new Set(a.map(canonId))];
+  if (st.compare) st.compare = arr(st.compare); if (st.history) st.history = arr(st.history);
+  (st.proj || []).forEach(p => moveKeys(p.items));
+  for (const k in st.tbl || {}) { moveKeys(st.tbl[k].cells); moveKeys(st.tbl[k].off); }
+}
 function loadState(key = GUEST) {
   KEY = key;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; }
@@ -174,6 +187,7 @@ function loadState(key = GUEST) {
   S.profile ||= { name: '', avatar: 0 };
   // PDF 檔存在這台電腦，不隨帳號同步
   try { S.pdfs = JSON.parse(localStorage.getItem(PDFKEY)) || S.pdfs || {}; } catch { S.pdfs = S.pdfs || {}; }
+  migrateIds(S);
   saveState(true);
 }
 var TEAMS = []; // 小組共用專案
@@ -194,6 +208,7 @@ function rebuildIndex() {
   const kept = new Set(S.custom.map(a => String(a.id)));
   ALL = BASE.concat(WEEKLY.filter(w => !kept.has(String(w.id))), S.custom);
   BYID = new Map(ALL.map(a => [String(a.id), a])); VEC = null;
+  for (const k in ALIAS) if (!BYID.has(k) && BYID.has(String(ALIAS[k]))) BYID.set(k, BYID.get(String(ALIAS[k])));
 }
 // 每週推薦的文獻下週會換掉，收藏時先複製一份到自己的資料
 function keepWeekly(id) {
@@ -301,7 +316,7 @@ function item(a, opt = {}) {
   const acts = [];
   if (a.weekly) acts.push('<span class="badge warm">本週新論文</span>');
   if (a.ver) acts.push('<span class="badge ok" title="DOI 已與 OpenAlex 書目資料比對">書目已比對</span>');
-  else if (a.chk) acts.push('<span class="badge warn" title="從 PDF 檔名或內容猜的書目，請人工確認">書目待確認</span>');
+  else if (a.chk) acts.push(`<span class="badge warn" title="${esc(a.chkWhy || '從 PDF 檔名或內容猜的書目，請人工確認')}">書目待確認</span>`);
   if (hasPdf(a.id)) acts.push('<span class="badge acc">PDF 已存</span>');
   else if (a.pdf) acts.push('<span class="badge">免費 PDF</span>');
   if (e.status) acts.push(`<span class="badge acc">${STATUS[e.status].name}</span>`);
@@ -413,9 +428,10 @@ function apaHtml(a) {
   return p.n ? `${esc(p.n)} (${esc(p.y)}). ${esc(p.t)}.${src}${p.doi ? ' ' + esc(p.doi) : ''}` : `${esc(p.t)}. (${esc(p.y)}).${src}${p.doi ? ' ' + esc(p.doi) : ''}`;
 }
 const apaSort = list => list.slice().sort((x, y) => cite(x, 'apa').localeCompare(cite(y, 'apa'), 'en', { sensitivity: 'base' }));
-function cite(a, fmt) {
+function cite(a, fmt, opt = {}) {
   const au = parseAuthors(a.au); const { vol, iss } = volIssue(a);
-  const doi = a.doi ? `https://doi.org/${a.doi}` : (a.url || ''); const pages = (a.p || '').replace(/[–—]/g, '–');
+  const isDoi = /^10\.\d{4,9}\/\S+$/.test(a.doi || '');   // DOI 欄位放了網址的，就當網址用，不再前面加 doi.org
+  const doi = isDoi ? `https://doi.org/${a.doi}` : (a.url || (/^https?:/.test(a.doi || '') ? a.doi : '')); const pages = (a.p || '').replace(/[–—]/g, '–');
   if (fmt === 'apa') {
     const p = apaParts(a);
     const src = p.j ? ` ${p.j}${p.vol ? `, ${p.vol}` : ''}${p.iss ? `(${p.iss})` : ''}${p.pages ? `, ${p.pages}` : ''}.` : '';
@@ -437,8 +453,8 @@ function cite(a, fmt) {
     return `${n}. ${a.y || 'n.d.'}. “${a.t}.” ${a.j}${vol ? ` ${vol}` : ''}${iss ? ` (${iss})` : ''}${pages ? `: ${pages}` : ''}. ${doi}`.trim();
   }
   if (fmt === 'bibtex') {
-    const key = ((au[0] && au[0].last) || 'anon').replace(/[^A-Za-z]/g, '').toLowerCase() + (a.y || '') + ((a.t.match(/[A-Za-z]{4,}/) || ['x'])[0].toLowerCase());
-    const f = [['title', `{${a.t}}`], ['author', au.map(x => x.cjk ? x.last : `${x.last}, ${x.first || x.init}`).join(' and ')], ['journal', a.j], ['year', a.y], ['volume', vol], ['number', iss], ['pages', pages.replace('–', '--')], ['doi', a.doi], ['url', a.url]].filter(x => x[1]);
+    const key = opt.key || bibKey(a);
+    const f = [['title', `{${a.t}}`], ['author', au.map(x => x.cjk ? x.last : `${x.last}, ${x.first || x.init}`).join(' and ')], ['journal', a.j], ['year', a.y], ['volume', vol], ['number', iss], ['pages', pages.replace('–', '--')], ['doi', isDoi ? a.doi : ''], ['url', a.url]].filter(x => x[1]);
     return `@article{${key},\n${f.map(([k, v]) => `  ${k.padEnd(7)} = {${v}}`).join(',\n')}\n}`;
   }
   if (fmt === 'ris') {
@@ -450,10 +466,17 @@ function cite(a, fmt) {
   }
   return a.t;
 }
+function bibKey(a) {
+  const au = parseAuthors(a.au); const last = ((au[0] && au[0].last) || 'anon').normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase() || 'anon';
+  const w = (a.t || '').normalize('NFD').match(/[A-Za-z]{4,}/g) || ['x']; const stop = /^(with|from|that|this|into|their|what|when|how|does|toward|towards)$/i;
+  return last + (a.y || '') + (w.find(x => !stop.test(x)) || w[0]).toLowerCase();
+}
+// 同一份清單裡的 BibTeX 代碼不重複：重複的依序加 a、b、c
+function bibKeys(list) { const n = {}, seen = {}; list.forEach(a => { const k = bibKey(a); n[k] = (n[k] || 0) + 1; }); return list.map(a => { const k = bibKey(a); if (n[k] < 2) return k; seen[k] = (seen[k] || 0) + 1; return k + String.fromCharCode(96 + seen[k]); }); }
 function exportList(list, fmt) {
   if (!list.length) return toast('沒有可匯出的文獻');
   const stamp = today();
-  if (fmt === 'bibtex') download(`litsearch-${stamp}.bib`, list.map(a => cite(a, 'bibtex')).join('\n\n'), 'application/x-bibtex');
+  if (fmt === 'bibtex') { const ks = bibKeys(list); download(`litsearch-${stamp}.bib`, list.map((a, i) => cite(a, 'bibtex', { key: ks[i] })).join('\n\n'), 'application/x-bibtex'); }
   else if (fmt === 'ris') download(`litsearch-${stamp}.ris`, list.map(a => cite(a, 'ris')).join('\n\n'), 'application/x-research-info-systems');
   else if (fmt === 'apa') download(`litsearch-${stamp}-APA.txt`, apaSort(list).map(a => cite(a, 'apa')).join('\n\n'));
   else if (fmt === 'word') download(`litsearch-${stamp}-APA.doc`, wordDoc(list), 'application/msword');
@@ -646,6 +669,7 @@ function mergeState(dst, src) {
   dst.proj ||= [];
   if (src.tbl) { dst.tbl ||= {}; for (const k in src.tbl) if (!dst.tbl[k] || (src.tbl[k].updated || 0) > (dst.tbl[k].updated || 0)) dst.tbl[k] = src.tbl[k]; }
   (src.proj || []).forEach(p => { const i = dst.proj.findIndex(x => x.id === p.id); if (i < 0) dst.proj.push(p); else if ((p.updated || 0) > (dst.proj[i].updated || 0)) dst.proj[i] = p; });
+  migrateIds(dst);
 }
 async function pullCloud() {
   const { F, db } = AUTH.fb; const u = AUTH.user;
@@ -779,6 +803,7 @@ function parseHash() { const h = location.hash || '#/today'; const [path, qs] = 
 function go(h) { if (location.hash === h) render(); else location.hash = h; }
 
 function render() {
+  { const p = parseHash().parts; if ((p[0] === 'article' || p[0] === 'read') && p[1] && ALIAS[p[1]] != null) { location.replace('#/' + p[0] + '/' + canonId(p[1])); return; } }
   const { h, parts, qs } = parseHash();
   const r = parts[0] || 'today';
   if (r === 'read') { openReader(decodeURIComponent(parts[1] || '')); return; }
@@ -1006,7 +1031,7 @@ function pageArticle(id) {
   let h = `<div class="app-hero">${cover(a, 'lg', false)}
     <div class="app-hero-main"><h2>${esc(mainTitle(a))}</h2>${a.tz ? `<p class="zh" lang="en">${esc(a.t)}</p>` : ''}
       <p class="by">${esc(a.au || '作者未知')}</p>
-      <div class="item-acts" style="margin-top:10px">${a.ver ? '<span class="badge ok">書目已比對</span>' : a.chk ? '<span class="badge warn">書目待確認：從 PDF 猜的，請按「編輯書目」核對</span>' : ''}${a.top ? '<span class="badge">十大 IS 期刊</span>' : ''}${e.status ? `<span class="badge acc">${STATUS[e.status].name}</span>` : ''}</div>
+      <div class="item-acts" style="margin-top:10px">${a.ver ? '<span class="badge ok">書目已比對</span>' : a.chk ? (a.chkWhy ? `<span class="badge warn">書目待確認</span><span class="txt">${esc(a.chkWhy)}。引用前請先到期刊官網核對${a.badDoi ? `（原本的 DOI：${esc(a.badDoi)}）` : ''}。</span>` : '<span class="badge warn">書目待確認：從 PDF 猜的，請按「編輯書目」核對</span>') : ''}${a.top ? '<span class="badge">十大 IS 期刊</span>' : ''}${e.status ? `<span class="badge acc">${STATUS[e.status].name}</span>` : ''}</div>
       <div class="hero-actions">${getBtn(a)}
         ${hasPdf(a.id) ? `<a class="btn dark" href="#/read/${esc(a.id)}">${icon('read')}閱讀</a>` : a.pdf ? `<button class="btn soft" data-action="pdf-save" data-id="${esc(a.id)}">${icon('download')}免費 PDF</button>` : ''}
         <button class="btn soft" data-action="compare" data-id="${esc(a.id)}">${icon('compare')}${inCmp(a.id) ? '已加入比較' : '加入比較'}</button>
@@ -1261,6 +1286,7 @@ function guessCat(t) {
 const abbrJ = j => ((j || '').match(/\b[A-Z]/g) || ['N', 'E', 'W']).join('').slice(0, 4) || 'NEW';
 function makeCustom(o) {
   const id = 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+  if (o.doi && !/^10\.\d{4,9}\//.test(o.doi)) { if (!o.url && /^https?:/.test(o.doi)) o.url = o.doi; o.doi = null; }
   return { id, t: o.t, tz: o.tz || null, au: o.au || '', y: o.y ? Number(o.y) : null, v: o.v || null, p: o.p || null, doi: o.doi || null, url: o.url || (o.doi ? 'https://doi.org/' + o.doi : null), topic: o.topic || '自行加入', cat: o.cat || guessCat(o.t + ' ' + (o.en || '')), zh: o.zh || null, en: o.en || null, oa: !!o.oa, pdf: o.pdf || null, oaUrl: o.oaUrl || null, j: o.j || '未知來源', ja: o.ja || abbrJ(o.j), top: false, m: null, isNew: true, ver: !!o.ver, cite: o.cite || 0, score: 0, added: new Date().toISOString().replace('T', ' ').slice(0, 19), custom: true };
 }
 function addCustom(o) {

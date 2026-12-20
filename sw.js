@@ -1,5 +1,5 @@
 // LitSearch 離線快取：網站本體先用快取、背景更新；外部服務（翻譯、OpenAlex、出版社）不快取
-const VER = 'litsearch-v56';
+const VER = 'litsearch-v57';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'weekly.js', 'firebase-config.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png',
   'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'];
