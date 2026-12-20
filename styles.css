@@ -1155,3 +1155,12 @@ textarea.draft { min-height:42vh; font-size:14px }
 .topic-links .tp-img { width:48px; height:48px; border-radius:14px; box-shadow:0 6px 16px rgba(20,22,45,.16); transition:transform .2s, box-shadow .2s }
 .topic-links a:hover .tp-img { transform:translateY(-2px); box-shadow:0 10px 22px rgba(20,22,45,.22) }
 @media(max-width:700px){ .topic-links .tp-img { width:40px; height:40px; border-radius:12px } }
+/* 多巴胺配色：專題卡改成明亮漸層 */
+.spot.creative { background:linear-gradient(125deg,#6d5bff 0%,#b14dff 52%,#ff6fa5 100%); --ink:#fff }
+.spot.patent { background:linear-gradient(125deg,#1f7bff 0%,#12b5e8 55%,#2ee5c4 100%); --ink:#fff }
+.spot .spot-art { opacity:.55 }
+.spot span { color:rgba(255,255,255,.9) }
+.spot p { color:rgba(255,255,255,.86) }
+.spot strong { color:#2a1f5c }
+.spot.patent strong { color:#0b3a66 }
+.topic-links .tp-img { box-shadow:0 8px 18px -6px rgba(90,60,200,.35) }
