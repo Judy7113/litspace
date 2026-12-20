@@ -587,15 +587,15 @@ function exportList(list, fmt, checked=false) {
   }
   if (!list.length) return toast('沒有可匯出的文獻');
   const stamp = today();
-  if (fmt === 'bibtex') download(`litsearch-${stamp}.bib`, bibtexBatch(list), 'application/x-bibtex');
-  else if (fmt === 'ris') download(`litsearch-${stamp}.ris`, list.map(a => cite(a, 'ris')).join('\n\n'), 'application/x-research-info-systems');
-  else if (fmt === 'apa') download(`litsearch-${stamp}-APA.txt`, apaSort(list).map(a => cite(a, 'apa')).join('\n\n'));
-  else if (fmt === 'word') download(`litsearch-${stamp}-APA.doc`, wordDoc(list), 'application/msword');
+  if (fmt === 'bibtex') download(`litspace-${stamp}.bib`, bibtexBatch(list), 'application/x-bibtex');
+  else if (fmt === 'ris') download(`litspace-${stamp}.ris`, list.map(a => cite(a, 'ris')).join('\n\n'), 'application/x-research-info-systems');
+  else if (fmt === 'apa') download(`litspace-${stamp}-APA.txt`, apaSort(list).map(a => cite(a, 'apa')).join('\n\n'));
+  else if (fmt === 'word') download(`litspace-${stamp}-APA.doc`, wordDoc(list), 'application/msword');
   else if (fmt === 'csv') {
     const cols = ['標題', '中文標題', '作者', '年份', '期刊', '卷期', '頁碼', 'DOI', '分類', '原始主題', '研究方法', '免費全文', 'PDF 連結', '閱讀狀態', '評分', '標籤', '筆記', 'PDF 重點', '連結', '書目核對'];
     const q = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const rows = list.map(a => { const e = entry(a.id) || {}; return [a.t, a.tz, a.au, a.y, a.j, a.v, a.p, a.doi, (CATS[a.cat] || CATS.other).name, a.topic, a.m, a.oa ? '是' : '否', a.pdf, e.status ? STATUS[e.status].name : '', e.rating || '', (e.tags || []).join('、'), e.note || '', (e.hl || []).map(h => `(p.${h.p}) ${h.text}${h.note ? `［備註：${h.note}］` : ''}`).join(' / '), a.url, a.review ? '待確認 '+a.review : a.matched ? '題名相符' : '尚未核對'].map(q).join(','); });
-    download(`litsearch-${stamp}.csv`, '﻿' + cols.map(q).join(',') + '\n' + rows.join('\n'), 'text/csv');
+    download(`litspace-${stamp}.csv`, '﻿' + cols.map(q).join(',') + '\n' + rows.join('\n'), 'text/csv');
   } else if (fmt === 'md') {
     const md = [`# 我的文獻筆記（${stamp}）`, ''];
     list.forEach(a => {
@@ -608,7 +608,7 @@ function exportList(list, fmt, checked=false) {
       if (e.hl && e.hl.length) { md.push('### PDF 重點', ''); e.hl.forEach(h => { md.push(`- （第 ${h.p} 頁）${h.text}`); if (h.zh) md.push(`  - 譯：${h.zh}`); if (h.note) md.push(`  - 備註：${h.note}`); }); md.push(''); }
       md.push(`> APA：${cite(a, 'apa')}`, '');
     });
-    download(`litsearch-notes-${stamp}.md`, md.join('\n'), 'text/markdown');
+    download(`litspace-notes-${stamp}.md`, md.join('\n'), 'text/markdown');
   }
 }
 function keyPoints(text) {
@@ -1764,7 +1764,7 @@ function projList(pid, all) {
 function pageProjects() {
   let h = `<div class="page-head"><div><div class="eyebrow">整理</div><h2>專案</h2></div><div class="hstack"><button class="btn" data-meet="open">${icon('video')}會議</button><button class="btn" data-action="pj-new">${icon('plus')}新增專案</button></div></div>
   <p class="muted" style="margin:-6px 0 18px">把為同一篇論文、報告或計畫找的參考文獻放在一起，用資料夾分類，一鍵輸出 APA 參考文獻。</p>
-  <form class="pj-join" data-form="pj-join">${icon('user')}<div class="pj-join-t"><b>加入組員的專案</b><small>把組員傳給你的邀請連結貼上來，就能直接加入${AUTH.user ? '' : '（需要先登入）'}</small></div><input class="field" name="link" placeholder="貼上邀請連結，例如 https://judy7113.github.io/litsearch/#/join/…" autocomplete="off"><button class="btn" type="submit">加入</button></form>`;
+  <form class="pj-join" data-form="pj-join">${icon('user')}<div class="pj-join-t"><b>加入組員的專案</b><small>把組員傳給你的邀請連結貼上來，就能直接加入${AUTH.user ? '' : '（需要先登入）'}</small></div><input class="field" name="link" placeholder="貼上邀請連結，例如 https://judy7113.github.io/litspace/#/join/…" autocomplete="off"><button class="btn" type="submit">加入</button></form>`;
   if (!allProj().length) return ['專案', h + `<div class="empty">${icon('folder')}<h4>還沒有專案</h4><p>例如建立「碩士論文第二章」「專利知識圖譜計畫」，再把書庫裡的文獻或電腦裡的 PDF 放進去。</p><p class="mt"><button class="btn" data-action="pj-new">${icon('plus')}建立第一個專案</button></p></div>`];
   h += `<div class="pj-grid">${allProj().sort((a, b) => b.updated - a.updated).map(p => {
     const arts = projList(p.id, true); const nPdf = arts.filter(a => hasPdf(a.id)).length;
@@ -2271,7 +2271,7 @@ function acctMenu(anchor) {
     ${row('rd-look', 'read', '閱讀外觀')}
     ${row('menu-lang', 'globe', '語言')}
     ${row('menu-help', 'help', '說明', '', '<span class="mp-chev">›</span>')}
-    <a role="menuitem" href="https://github.com/Judy7113/litsearch/issues/new" target="_blank" rel="noopener">${icon('chat')}<span>傳送意見回饋</span></a>
+    <a role="menuitem" href="https://github.com/Judy7113/litspace/issues/new" target="_blank" rel="noopener">${icon('chat')}<span>傳送意見回饋</span></a>
     ${isStandalone() ? '' : `<hr>${row('menu-install', 'download', '取得 App（安裝到桌面或手機）')}`}
     <hr>${m.guest ? row('menu-login', 'user', AUTH.enabled ? '登入／註冊' : '登入（尚未開啟）') : row('menu-logout', 'logout', '登出')}`;
   document.body.appendChild(el);
@@ -2497,7 +2497,7 @@ const LEGAL = {
     <div><dt>Firebase</dt><dd>Google 提供的登入與雲端資料庫服務，依 Google 服務條款使用。</dd></div>
     <div><dt>翻譯服務</dt><dd>Google 翻譯、MyMemory（translated.net）、瀏覽器內建翻譯。免費翻譯介面僅供個人與學術用途。</dd></div>
     <div><dt>頭像與圖示</dt><dd>網站自行繪製的 SVG 圖案；期刊封面是依期刊名稱自動產生的色塊，不是出版社的封面圖。</dd></div>
-    <div><dt>本網站</dt><dd>LitSpace 原始碼放在 GitHub（github.com/Judy7113/litsearch）。</dd></div></dl>`],
+    <div><dt>本網站</dt><dd>LitSpace 原始碼放在 GitHub（github.com/Judy7113/litspace）。</dd></div></dl>`],
   note: ['使用注意事項', `<dl class="info help-dl">
     <div><dt>機器翻譯</dt><dd>中文翻譯、外部搜尋的中文轉英文關鍵字都是機器翻譯，可能有錯（例如專有名詞），寫作前請人工確認。</dd></div>
     <div><dt>重點速讀</dt><dd>從英文摘要依句型自動擷取，規則式、不是 AI 生成，可能漏掉或誤判，請以原文為準。</dd></div>

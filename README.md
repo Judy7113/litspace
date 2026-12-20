@@ -4,19 +4,19 @@
 
 ## 一、放上 GitHub（公開網站）
 
-1. 到 https://github.com/new 建立新的 repository（例如 `litsearch`），**不要**勾選 README。
+1. 到 https://github.com/new 建立新的 repository（例如 `litspace`），**不要**勾選 README。
 2. 在這個資料夾開 PowerShell，依序執行（把 `你的帳號` 換掉）：
    ```
    git config user.name "你的名字"
    git config user.email "你在 GitHub 用的 email"
    git add -A
    git commit -m "LitSearch AI 第一版"
-   git remote add origin https://github.com/你的帳號/litsearch.git
+   git remote add origin https://github.com/你的帳號/litspace.git
    git push -u origin main
    ```
    第一次 push 會跳出 GitHub 登入視窗。
 3. 到 repository 的 **Settings → Pages**，Source 選 **GitHub Actions**。
-4. 到 **Actions** 分頁等「發布網站與每週更新」跑完（約 1 分鐘），網址是 `https://你的帳號.github.io/litsearch/`。
+4. 到 **Actions** 分頁等「發布網站與每週更新」跑完（約 1 分鐘），網址是 `https://你的帳號.github.io/litspace/`。
 
 ## 二、每週推薦（自動連網更新）
 
