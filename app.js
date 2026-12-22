@@ -713,6 +713,7 @@ async function tryFetchPdf(url, ms = 25000) {
 async function storePdf(id, blob, name) {
   await DB.put('pdf', String(id), blob);
   S.pdfs[id] = { name: name || 'paper.pdf', size: blob.size, added: Date.now() };
+  if (mySchool() && needSub(BYID.get(String(id)))) S.pdfs[id].own = true;   // 從學校資料庫下載的付費論文：不自動分享給組員
   const e = touch(id); e.saved = true; if (!e.status) e.status = 'want';
   saveState();
 }
@@ -1233,6 +1234,25 @@ function updateSearch() {
 }
 function pushHistory(q) { q = q.trim(); if (!q) return; S.history = [q].concat(S.history.filter(x => x !== q)).slice(0, 8); saveState(); }
 
+/* ================= 學校圖書館 =================
+   只負責「帶到學校圖書館自己的網站」：登入在學校的頁面完成，這裡不會經手帳號密碼，也不會自動下載。
+   要加其他學校，在 SCHOOLS 補一筆：full＝用篇名查全文（會要求登入），journal＝查期刊有沒有訂（不用登入）。 */
+const SCHOOLS = {
+  ntub: { name: '國立臺北商業大學', short: '北商大', host: 'eresources.ntub.edu.tw', mail: /@(.+\.)?ntub\.edu\.tw$/i, help: 'https://library.ntub.edu.tw/wSite/ct?xItem=2890&ctNode=798&mp=1',
+    full: t => 'https://eresources.ntub.edu.tw/searchRedirectEDS?searchKey=' + encodeURIComponent(t),
+    journal: j => 'https://eresources.ntub.edu.tw/resourceList?mode=simple&pageType=search&resourceType=journal&searchBlockType=resource&searchInput=' + encodeURIComponent(j) }
+};
+// 沒選過時，用學校信箱登入的人自動帶入；選「不使用」會存成空字串
+const mySchool = () => { const k = prefOf().school; return SCHOOLS[k !== undefined ? k : Object.keys(SCHOOLS).find(x => SCHOOLS[x].mail.test(me().email || ''))] || null; };
+const needSub = a => !!(a && a.doi && !a.pdf && !a.oa && !a.oaUrl);
+function schoolSheet() {
+  const cur = mySchool();
+  openSheet(`<h3>學校圖書館</h3><p class="lead">選好學校後，需要訂閱的文獻會多一個按鈕，帶你到學校圖書館查全文。</p>
+    <div class="opt-list">${Object.entries(SCHOOLS).map(([k, x]) => `<button class="opt" data-action="school-set" data-v="${k}" aria-pressed="${cur === x}">${icon('book')}<div style="flex:1"><b>${x.name}</b><small>${x.host}</small></div>${cur === x ? icon('check') : ''}</button>`).join('')}
+    <button class="opt" data-action="school-set" data-v="" aria-pressed="${!cur}">${icon('x')}<div style="flex:1"><b>不使用</b><small>不顯示學校圖書館按鈕</small></div>${!cur ? icon('check') : ''}</button></div>
+    <p class="notice mt">${icon('lock')}<span>帳號密碼請只在學校圖書館的網站輸入。LitSpace 不會要求、也不會保存你的學校帳密。</span></p>`);
+}
+
 /* ================= 文獻頁 ================= */
 function pdfSection(a) {
   const meta = S.pdfs[a.id];
@@ -1246,7 +1266,10 @@ function pdfSection(a) {
     <div class="acts"><button class="btn dark" data-action="pdf-save" data-id="${esc(a.id)}">${icon('download')}存到書庫並閱讀</button><a class="btn soft" href="${esc(a.pdf)}" target="_blank" rel="noopener noreferrer">${icon('external')}開啟 PDF</a></div></div>`;
   else if (a.oaUrl) card = `<div class="pdf-card"><span class="doc">WEB</span><div class="txt"><b>免費全文（網頁版）</b><span>沒有直接的 PDF 檔，可到全文頁閱讀或下載</span></div><div class="acts"><a class="btn soft" href="${esc(a.oaUrl)}" target="_blank" rel="noopener noreferrer">${icon('external')}前往全文頁</a></div></div>`;
   else if (a.review) card = '<p class="muted">書目尚待確認，請先核對原始來源再匯入 PDF。</p>';
-  else card = `<div class="pdf-card"><span class="doc">${icon('lock')}</span><div class="txt"><b>需要訂閱</b><span>可透過學校圖書館的資料庫取得全文</span></div>${a.url ? `<div class="acts"><a class="btn soft" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${icon('external')}出版社頁面</a></div>` : ''}</div>`;
+  else {
+    const sc = mySchool(); const link = (u, cls, ic, t) => `<a class="btn ${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${icon(ic)}${t}</a>`;
+    card = `<div class="pdf-card"><span class="doc">${icon('lock')}</span><div class="txt"><b>需要訂閱</b><span>${sc ? `到${sc.short}圖書館登入後查全文，再把 PDF 匯入` : '可透過學校圖書館的資料庫取得全文'}</span></div><div class="acts">${sc ? link(sc.full(a.t), 'dark', 'book', '用學校圖書館開啟') : `<button class="btn dark" data-action="school-open">${icon('book')}選擇我的學校</button>`}${sc && a.j && a.j !== '未知來源' ? link(sc.journal(a.j), 'soft', 'search', '查學校有沒有訂') : ''}${a.url ? link(a.url, 'soft', 'external', '出版社頁面') : ''}</div></div>${sc ? `<p class="small muted lib-note">帳號密碼只在圖書館網站（${sc.host}）輸入，LitSpace 不會經手。查不到時可先看學校有沒有訂這本期刊。<a href="${esc(sc.help)}" target="_blank" rel="noopener noreferrer">登入說明</a></p>` : ''}`;
+  }
   return `<section class="section" id="pdfSec">${secHead('全文', '')}${card}${drop}</section>`;
 }
 function pageArticle(id) {
@@ -1732,6 +1755,7 @@ function pageAccount() {
   h += `<section class="section">${secHead('偏好設定', '')}<div class="opt-list">
     <button class="opt" data-action="theme">${icon('moon')}<div style="flex:1"><b>深色模式</b><small>目前：${document.documentElement.classList.contains('dark') ? '深色' : '淺色'}</small></div></button>
     <button class="opt" data-action="menu-lang">${icon('translate')}<div style="flex:1"><b>語言與翻譯</b><small>介面繁體中文・翻譯引擎：${S.tr === 'builtin' ? '瀏覽器內建' : 'Google'}</small></div></button>
+    <button class="opt" data-action="school-open">${icon('book')}<div style="flex:1"><b>學校圖書館</b><small>${mySchool() ? mySchool().name : '尚未選擇'}</small></div></button>
     <a class="opt" href="#/projects">${icon('folder')}<div style="flex:1"><b>專案</b><small>${allProj().length} 個專案</small></div></a>
     <button class="opt" data-action="open-backup">${icon('download')}<div style="flex:1"><b>備份與還原</b><small>下載或匯入備份檔</small></div></button></div></section>`;
   h += `<section class="section" id="privacy">${secHead('隱私權與授權', '')}<div class="lg-box">${legalHtml()}</div></section>`;
@@ -1920,7 +1944,7 @@ async function teamFlushNow() {
   }
 }
 // 專案裡有、自己電腦有、但還沒分享的 PDF → 上傳
-function teamUploadMissing(p) { if (S.sharePdf === false) return; Object.keys(p.items).forEach(aid => { if (S.pdfs[aid] && !p.files[aid]) teamUploadPdf(p, aid); }); }
+function teamUploadMissing(p) { if (S.sharePdf === false) return; Object.keys(p.items).forEach(aid => { if (S.pdfs[aid] && !S.pdfs[aid].own && !p.files[aid]) teamUploadPdf(p, aid); }); }
 async function teamUploadPdf(p, aid) {
   const key = p.id + '/' + aid; if (teamUp.has(key)) return; teamUp.add(key);
   try {
@@ -2480,6 +2504,7 @@ const LEGAL = {
     <div><dt>刪除帳號</dt><dd>在「設定 → 帳號管理 → 刪除帳號」可刪除帳號與雲端資料，無法復原。</dd></div></dl>`],
   ext: ['哪些內容會送到外部服務', `<dl class="info help-dl">
     <div><dt>OpenAlex</dt><dd>外部探索的搜尋關鍵字、依興趣找新論文的關鍵字、匯入 PDF 時找到的 DOI，用來查詢論文書目。</dd></div>
+    <div><dt>學校圖書館</dt><dd>按「用學校圖書館開啟」或「查學校有沒有訂」時，會把論文篇名或期刊名帶到你選的學校圖書館網站。帳號密碼只在圖書館的網站輸入，LitSpace 不會經手。</dd></div>
     <div><dt>CrossRef</dt><dd>用 DOI 查詢書目時送出的 DOI。</dd></div>
     <div><dt>Google Analytics</dt><dd>匿名訪客統計：看了哪一類頁面（例如「今日」「閱讀器」）、介面語言、大概地區與裝置類型。不送 Email、筆記、文獻內容或邀請連結。可在「隱私權與授權 → 匿名訪客統計」關閉；瀏覽器開啟「不要追蹤」時不會啟用。</dd></div>
     <div><dt>Google 翻譯／MyMemory</dt><dd>要翻譯的英文段落、摘要、標題，以及外部搜尋時輸入的中文關鍵字。可在下方關閉，改用瀏覽器內建翻譯。</dd></div>
@@ -2490,7 +2515,7 @@ const LEGAL = {
     <div><dt>書目資料</dt><dd>標題、作者、期刊、年份、DOI 屬於事實資訊，可以自由使用與引用。</dd></div>
     <div><dt>論文摘要</dt><dd>摘要的著作權屬於作者或出版社，網站顯示摘要只供你判斷是否閱讀，請不要整段複製當成自己的文字。</dd></div>
     <div><dt>免費全文 PDF</dt><dd>來自開放取用（Open Access）來源，多為 CC-BY 等允許散布的授權，使用時請保留作者與出處。</dd></div>
-    <div><dt>從學校資料庫下載的 PDF</dt><dd>授權通常只限本校個人研究使用。<b>不要分享到小組共用專案</b>，請組員各自從圖書館下載；或關閉「自動分享 PDF 給組員」，只共享書目與引用。</dd></div>
+    <div><dt>從學校資料庫下載的 PDF</dt><dd>授權通常只限本校個人研究使用。<b>不要分享到小組共用專案</b>，請組員各自從圖書館下載；或關閉「自動分享 PDF 給組員」，只共享書目與引用。選好學校後才匯入的付費論文 PDF，系統不會自動分享。</dd></div>
     <div><dt>翻譯與引用</dt><dd>機器翻譯的全文只供自己閱讀，不要公開散布。寫作時引用原文要加引號並附出處與頁碼（網站的「引用」功能會自動產生 APA 格式），改寫也要註明出處。</dd></div></dl>`],
   lic: ['資料來源與開放原始碼授權', `<dl class="info help-dl">
     <div><dt>OpenAlex</dt><dd>論文書目資料，CC0 公眾領域授權（openalex.org）。</dd></div>
@@ -2993,6 +3018,8 @@ document.addEventListener('click', ev => {
     case 'rd-look': closeMenu(); rdLookSheet(); break;
     case 'rd-fig-page': RD.mode = 'page'; RD.cur = +v; rdRender(); break;
     case 'legal': legalSheet(v); break;
+    case 'school-open': schoolSheet(); break;
+    case 'school-set': { const p = prefOf(); p.school = v || ''; p.updated = Date.now(); saveState(); closeSheet(); render(); toast(v ? '已選擇' + SCHOOLS[v].name : '已關閉學校圖書館按鈕'); break; }
     case 'pv-ga': if (statsOff()) { localStorage.removeItem('ls-noga'); toast(navigator.doNotTrack === '1' ? '瀏覽器開了「不要追蹤」，統計仍不會啟用' : '已開啟匿名訪客統計，重新整理後生效'); } else { localStorage.setItem('ls-noga', '1'); if (STATS.an) try { STATS.mod.setAnalyticsCollectionEnabled(STATS.an, false); } catch {} toast('已關閉匿名訪客統計'); } render(); break;
     case 'pv-tr': S.tr = S.tr === 'builtin' ? 'google' : 'builtin'; builtin = null; saveState(); render(); toast(S.tr === 'google' ? '改用 Google 翻譯' : '改用瀏覽器內建翻譯（不外傳）'); break;
     case 'pv-live': { const p = prefOf(); p.live = p.live === false; p.updated = Date.now(); saveState(); ui.live = null; render(); toast(p.live ? '已開啟：依興趣上網找新論文' : '已關閉：不再把興趣關鍵字送到 OpenAlex'); break; }
