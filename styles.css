@@ -1242,3 +1242,4 @@ textarea.draft { min-height:42vh; font-size:14px }
 .lib-filt { margin-top:14px }
 .lib-note { margin:8px 4px 12px }
 .seg { max-width:100%; overflow-x:auto }
+.hero-actions .btn { max-width:100%; white-space:normal }

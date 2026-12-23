@@ -1245,11 +1245,13 @@ const SCHOOLS = {
 // 沒選過時，用學校信箱登入的人自動帶入；選「不使用」會存成空字串
 const mySchool = () => { const k = prefOf().school; return SCHOOLS[k !== undefined ? k : Object.keys(SCHOOLS).find(x => SCHOOLS[x].mail.test(me().email || ''))] || null; };
 const needSub = a => !!(a && a.doi && !a.pdf && !a.oa && !a.oaUrl);
-function schoolSheet() {
-  const cur = mySchool();
-  openSheet(`<h3>學校圖書館</h3><p class="lead">選好學校後，需要訂閱的文獻會多一個按鈕，帶你到學校圖書館查全文。</p>
+// 還沒選學校時也叫同一個名字：按下去先選學校，選好就直接開這一篇
+const libBtn = (a, cls) => { const sc = mySchool(); if (cls !== 'act') cls = 'btn ' + cls; return sc ? `<a class="${cls}" href="${esc(sc.full(a.t))}" target="_blank" rel="noopener noreferrer">${icon('book')}用學校圖書館開啟</a>` : `<button class="${cls}" data-action="school-open" data-t="${esc(a.t)}">${icon('book')}用學校圖書館開啟</button>`; };
+function schoolSheet(title) {
+  ui.schoolFor = title || null; const cur = mySchool();
+  openSheet(`<h3>學校圖書館</h3><p class="lead">${title ? '先選你的學校，選好會直接到學校圖書館查這一篇。' : '選好學校後，文獻頁的「用學校圖書館開啟」會帶你到學校圖書館查全文。'}</p>
     <div class="opt-list">${Object.entries(SCHOOLS).map(([k, x]) => `<button class="opt" data-action="school-set" data-v="${k}" aria-pressed="${cur === x}">${icon('book')}<div style="flex:1"><b>${x.name}</b><small>${x.host}</small></div>${cur === x ? icon('check') : ''}</button>`).join('')}
-    <button class="opt" data-action="school-set" data-v="" aria-pressed="${!cur}">${icon('x')}<div style="flex:1"><b>不使用</b><small>不顯示學校圖書館按鈕</small></div>${!cur ? icon('check') : ''}</button></div>
+    <button class="opt" data-action="school-set" data-v="" aria-pressed="${!cur}">${icon('x')}<div style="flex:1"><b>不選擇</b><small>之後按按鈕時再選</small></div>${!cur ? icon('check') : ''}</button></div>
     <p class="notice mt">${icon('lock')}<span>帳號密碼請只在學校圖書館的網站輸入。LitSpace 不會要求、也不會保存你的學校帳密。</span></p>`);
 }
 
@@ -1268,7 +1270,7 @@ function pdfSection(a) {
   else if (a.review) card = '<p class="muted">書目尚待確認，請先核對原始來源再匯入 PDF。</p>';
   else {
     const sc = mySchool(); const link = (u, cls, ic, t) => `<a class="btn ${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${icon(ic)}${t}</a>`;
-    card = `<div class="pdf-card"><span class="doc">${icon('lock')}</span><div class="txt"><b>需要訂閱</b><span>${sc ? `到${sc.short}圖書館登入後查全文，再把 PDF 匯入` : '可透過學校圖書館的資料庫取得全文'}</span></div><div class="acts">${sc ? link(sc.full(a.t), 'dark', 'book', '用學校圖書館開啟') : `<button class="btn dark" data-action="school-open">${icon('book')}選擇我的學校</button>`}${sc && a.j && a.j !== '未知來源' ? link(sc.journal(a.j), 'soft', 'search', '查學校有沒有訂') : ''}${a.url ? link(a.url, 'soft', 'external', '出版社頁面') : ''}</div></div>${sc ? `<p class="small muted lib-note">帳號密碼只在圖書館網站（${sc.host}）輸入，LitSpace 不會經手。查不到時可先看學校有沒有訂這本期刊。<a href="${esc(sc.help)}" target="_blank" rel="noopener noreferrer">登入說明</a></p>` : ''}`;
+    card = `<div class="pdf-card"><span class="doc">${icon('lock')}</span><div class="txt"><b>需要訂閱</b><span>${sc ? `到${sc.short}圖書館登入後查全文，再把 PDF 匯入` : '可透過學校圖書館的資料庫取得全文'}</span></div><div class="acts">${libBtn(a, 'dark')}${sc && a.j && a.j !== '未知來源' ? link(sc.journal(a.j), 'soft', 'search', '查學校有沒有訂') : ''}${a.url ? link(a.url, 'soft', 'external', '出版社頁面') : ''}</div></div>${sc ? `<p class="small muted lib-note">帳號密碼只在圖書館網站（${sc.host}）輸入，LitSpace 不會經手。查不到時可先看學校有沒有訂這本期刊。<a href="${esc(sc.help)}" target="_blank" rel="noopener noreferrer">登入說明</a></p>` : ''}`;
   }
   return `<section class="section" id="pdfSec">${secHead('全文', '')}${card}${drop}</section>`;
 }
@@ -1288,6 +1290,7 @@ function pageArticle(id) {
       <div class="item-acts" style="margin-top:10px">${recordBadge(a)}${a.top ? '<span class="badge">十大 IS 期刊</span>' : ''}${e.status ? `<span class="badge acc">${STATUS[e.status].name}</span>` : ''}</div>
       <div class="hero-actions">${getBtn(a)}
         ${hasPdf(a.id) ? `<a class="btn dark" href="#/read/${esc(a.id)}">${icon('read')}閱讀</a>` : a.pdf ? `<button class="btn soft" data-action="pdf-save" data-id="${esc(a.id)}">${icon('download')}免費 PDF</button>` : ''}
+        ${hasPdf(a.id) ? '' : libBtn(a, a.pdf || a.oaUrl ? 'soft' : 'dark')}
         <button class="btn soft" data-action="compare" data-id="${esc(a.id)}">${icon('compare')}${inCmp(a.id) ? '已加入比較' : '加入比較'}</button>
         <button class="btn soft" data-action="open-cite">${icon('quote')}引用</button>
         <button class="btn soft" data-action="pj-pick" data-id="${esc(a.id)}">${icon('folder')}${projOf(a.id).length ? `專案（${projOf(a.id).length}）` : '加入專案'}</button>
@@ -1575,14 +1578,14 @@ function extItem(a, i) {
   const ex = findExisting(a);
   return `<div class="item">${cover(a, 'md', false)}<div class="item-main"><span class="item-title">${esc(a.t)}</span>
     <div class="item-meta"><span class="jn" translate="no">${esc(a.j)}</span> · ${a.y || '—'} · ${esc(shortAu(a.au))}</div>
-    <div class="item-acts"><span class="badge ok">OpenAlex</span>${a.pdf ? '<span class="badge">免費 PDF</span>' : a.oa ? '<span class="badge">免費全文</span>' : ''}${a.cite ? `<span class="txt">${a.cite.toLocaleString()} 次引用</span>` : ''}${a.doi ? `<a class="act" href="https://doi.org/${esc(a.doi)}" target="_blank" rel="noopener noreferrer">${icon('external')}DOI</a>` : ''}</div></div>
+    <div class="item-acts"><span class="badge ok">OpenAlex</span>${a.pdf ? '<span class="badge">免費 PDF</span>' : a.oa ? '<span class="badge">免費全文</span>' : ''}${a.cite ? `<span class="txt">${a.cite.toLocaleString()} 次引用</span>` : ''}${a.doi ? `<a class="act" href="https://doi.org/${esc(a.doi)}" target="_blank" rel="noopener noreferrer">${icon('external')}DOI</a>` : ''}${libBtn(a, 'act')}</div></div>
     <div class="item-side" style="display:flex">${ex ? `<a class="get on" href="#/article/${esc(ex.id)}">開啟</a>` : `<button class="get" data-action="ext-add" data-v="${i}">收藏</button>`}</div></div>`;
 }
 function previewHtml(a) {
   const ex = findExisting(a);
   return `<div class="card mt"><div class="app-hero" style="padding:0">${cover(a, 'md', false)}<div class="app-hero-main"><h2 style="font-size:19px">${esc(a.t)}</h2><p class="by">${esc(a.au || '作者未知')}</p><p class="small muted" style="margin:4px 0 0"><span class="jn" translate="no">${esc(a.j)}</span> · ${a.y || '—'}${a.v ? ' · ' + esc(a.v) : ''}${a.doi ? ' · DOI ' + esc(a.doi) : ''}</p></div></div>
     ${a.en ? `<p class="prose clamp mt" lang="en">${esc(a.en)}</p>` : '<p class="muted small mt">來源沒有提供摘要。</p>'}
-    <div class="sheet-actions">${ex ? `<a class="btn" href="#/article/${esc(ex.id)}">已在資料庫，開啟</a>` : `<button class="btn" data-action="preview-add">${icon('plus')}加入書庫</button>`}</div></div>`;
+    <div class="sheet-actions">${ex ? `<a class="btn" href="#/article/${esc(ex.id)}">已在資料庫，開啟</a>` : `<button class="btn" data-action="preview-add">${icon('plus')}加入書庫</button>`}${libBtn(a, 'soft')}</div></div>`;
 }
 function guessCat(t) {
   const s = t.toLowerCase();
@@ -2393,7 +2396,7 @@ function liveHtml() {
   return h + `<div class="list">${L.items.map((a, i) => { const ex = findExisting(a); return `<div class="item">${cover(a, 'md', false)}<div class="item-main"><span class="item-title">${esc(a.tz || a.t)}</span>${a.tz ? `<div class="item-en" lang="en">${esc(a.t)}</div>` : ''}
     <div class="item-meta"><span class="jn" translate="no">${esc(a.j)}</span> · ${a.y || '—'}${a.au ? ' · ' + esc(shortAu(a.au)) : ''}</div>
     <div class="item-why">${icon('lightbulb')}<span>符合你的興趣：${esc(a.kw)}</span></div>
-    <div class="item-acts"><span class="badge warm">最新</span>${a.pdf ? '<span class="badge">免費 PDF</span>' : ''}${a.tz ? '<span class="txt">中文標題為機器翻譯</span>' : ''}${a.doi ? `<a class="act" href="https://doi.org/${esc(a.doi)}" target="_blank" rel="noopener noreferrer">${icon('external')}DOI</a>` : ''}</div></div>
+    <div class="item-acts"><span class="badge warm">最新</span>${a.pdf ? '<span class="badge">免費 PDF</span>' : ''}${a.tz ? '<span class="txt">中文標題為機器翻譯</span>' : ''}${a.doi ? `<a class="act" href="https://doi.org/${esc(a.doi)}" target="_blank" rel="noopener noreferrer">${icon('external')}DOI</a>` : ''}${libBtn(a, 'act')}</div></div>
     <div class="item-side" style="display:flex">${ex ? `<a class="get on" href="#/article/${esc(ex.id)}">開啟</a>` : `<button class="get" data-action="live-add" data-v="${i}">收藏</button>`}</div></div>`; }).join('')}</div></section>`;
 }
 
@@ -3018,8 +3021,8 @@ document.addEventListener('click', ev => {
     case 'rd-look': closeMenu(); rdLookSheet(); break;
     case 'rd-fig-page': RD.mode = 'page'; RD.cur = +v; rdRender(); break;
     case 'legal': legalSheet(v); break;
-    case 'school-open': schoolSheet(); break;
-    case 'school-set': { const p = prefOf(); p.school = v || ''; p.updated = Date.now(); saveState(); closeSheet(); render(); toast(v ? '已選擇' + SCHOOLS[v].name : '已關閉學校圖書館按鈕'); break; }
+    case 'school-open': schoolSheet(t.dataset.t); break;
+    case 'school-set': { const p = prefOf(); p.school = v || ''; p.updated = Date.now(); saveState(); const title = ui.schoolFor; ui.schoolFor = null; if (v && title) window.open(SCHOOLS[v].full(title), '_blank', 'noopener'); closeSheet(); render(); toast(v ? '已選擇' + SCHOOLS[v].name : '已取消選擇學校'); break; }
     case 'pv-ga': if (statsOff()) { localStorage.removeItem('ls-noga'); toast(navigator.doNotTrack === '1' ? '瀏覽器開了「不要追蹤」，統計仍不會啟用' : '已開啟匿名訪客統計，重新整理後生效'); } else { localStorage.setItem('ls-noga', '1'); if (STATS.an) try { STATS.mod.setAnalyticsCollectionEnabled(STATS.an, false); } catch {} toast('已關閉匿名訪客統計'); } render(); break;
     case 'pv-tr': S.tr = S.tr === 'builtin' ? 'google' : 'builtin'; builtin = null; saveState(); render(); toast(S.tr === 'google' ? '改用 Google 翻譯' : '改用瀏覽器內建翻譯（不外傳）'); break;
     case 'pv-live': { const p = prefOf(); p.live = p.live === false; p.updated = Date.now(); saveState(); ui.live = null; render(); toast(p.live ? '已開啟：依興趣上網找新論文' : '已關閉：不再把興趣關鍵字送到 OpenAlex'); break; }
