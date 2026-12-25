@@ -175,7 +175,7 @@
   #lsCall .mt-react { bottom:130px }
   #lsCall.mini { right:10px; bottom:calc(70px + env(safe-area-inset-bottom)); width:min(280px,calc(100vw - 20px)) }
   .meet-strip { flex-wrap:wrap }
-  .discover-head .meet-home span { display:none }
+  .discover-head .meet-home span:not(.i) { display:none }
   .discover-head .meet-home { padding:8px 10px }
 }
 @media (prefers-reduced-motion:reduce) { #lsCall .mt-fly { animation-duration:1.6s } }

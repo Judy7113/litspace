@@ -2517,7 +2517,7 @@ function legalHtml() {
   const row = (k, t) => `<button class="lg-row" data-action="legal" data-v="${k}">${t}<span class="mp-chev">›</span></button>`;
   const pref = (t, sub, on, action) => `<div class="lg-pref"><div><b>${t}</b><small>${sub}</small></div>${sw(on, action, t)}</div>`;
   return `<p class="lg-intro">LitSpace 把你的資料留在自己手上，只在需要時才連到外部服務。下面說明資料存在哪裡、會送到哪裡，以及使用文獻時要注意的著作權。</p>
-  <div class="lg-rows">${row('data', '我們如何保存你的資料')}${row('ext', '哪些內容會送到外部服務')}${row('copy', '著作權與分享 PDF 的注意事項')}${row('lic', '資料來源與開放原始碼授權')}${row('note', '使用注意事項（機器翻譯與自動整理）')}</div>
+  <div class="lg-rows">${row('data', '我們如何保存你的資料')}${row('ext', '哪些內容會送到外部服務')}${row('copy', '著作權與分享 PDF 的注意事項')}${row('lic', '資料來源與開放原始碼授權')}${row('note', '使用注意事項（機器翻譯與自動整理）')}<a class="lg-row" href="privacy.html" target="_blank" rel="noopener">完整隱私權政策<span class="mp-chev">›</span></a></div>
   <h4 class="lg-h">偏好設定</h4>
   ${pref('使用 Google 翻譯', '比較準，但要翻譯的文字會送到 Google（忙碌時改用 MyMemory）。關閉後改用瀏覽器內建翻譯，文字不外傳，但不是每個瀏覽器都有。', S.tr !== 'builtin', 'pv-tr')}
   ${pref('匿名訪客統計', '用 Google Analytics 統計有多少人來、看了哪幾類頁面，幫助改進網站。不會送出你的 Email、筆記或文獻內容。這個設定只影響這台電腦。', !statsOff(), 'pv-ga')}
