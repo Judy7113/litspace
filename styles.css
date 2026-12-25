@@ -1244,3 +1244,7 @@ textarea.draft { min-height:42vh; font-size:14px }
 .seg { max-width:100%; overflow-x:auto }
 .hero-actions .btn { max-width:100%; white-space:normal }
 .discover-block + .spot-pair { margin-top:30px }
+.zh-abs { margin: 8px 0 2px; font-size: 14.5px; }
+.zh-abs summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
+.zh-abs p { margin: 6px 0 0; color: var(--text-2); line-height: 1.7; }
+.topic-rail + .btn { margin-top: 26px; }

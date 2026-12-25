@@ -4,3 +4,8 @@ node_modules/
 __pycache__/
 .DS_Store
 tools/.xref-cache/
+
+# 私人文獻庫原始檔不可上傳
+data.js
+references.js
+解鎖碼.txt

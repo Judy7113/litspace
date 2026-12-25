@@ -1,6 +1,6 @@
-# LitSearch AI · 研究文獻探索
+# LitSpace · 研究文獻探索
 
-以 201 篇研究文獻為基礎的文獻探索網站：期刊封面列表、免費 PDF 下載與閱讀、英文翻譯、比較、筆記、個人帳號、每週推薦。純靜態網頁，可放在 GitHub Pages。
+文獻探索網站：搜尋學術資料庫、免費 PDF 下載與閱讀、英文翻譯、比較、筆記、個人帳號、每週推薦。純靜態網頁，可放在 GitHub Pages。
 
 ## 一、放上 GitHub（公開網站）
 
@@ -48,14 +48,13 @@ python tools/serve.py
 ## 研究工作台（v57）
 
 - 首頁可搜尋題名、作者與 DOI，繼續閱讀或開啟最近的專案。已儲存的搜尋條件和新增計數留在本機，沒有另寄通知。
-- `references.js` 提供 Crossref 與出版來源的書目快照。網站保留原始資料與舊網址，依標準化的 DOI 整理清單。匯出 BibTeX、RIS、APA 前可略過有疑問的項目。CSV 保留各筆核對狀態。
 - 從搜尋結果或比較頁建立新的個人專案，選用規則擷取摘要原句。整理表可搭配會議稿複製或下載 Markdown，請先核對引用。
 - 新增文獻可從純文字、RIS 或 BibTeX 讀取 DOI，每次預覽最多 30 筆。只有未在站內找到的 DOI 會送交 Crossref 查詢。
 
 ## 功能
 
 - **今日／排行榜／分類／搜尋**：期刊封面、中文標題為主；「題名相符」只表示與參考書目的英文題名一致，作者、日期、摘要與全文仍需人工核對。
-- **免費全文 PDF**：107 篇免費全文，85 篇有 PDF。Nature、Springer、Wiley 等有人機驗證，需在新分頁下載後拖進網站；付費論文從學校圖書館下載後也可拖進來。
+- **免費全文 PDF**：Nature、Springer、Wiley 等有人機驗證，需在新分頁下載後拖進網站；付費論文從學校圖書館下載後也可拖進來。
 - **書庫內閱讀**：原文頁面、中英對照、只看中文；點段落翻譯、自動翻譯、選取文字翻譯；記住讀到第幾頁。
 - **匯入 PDF**：把電腦裡下載好的論文拖進書庫或專案，自動用 DOI 向 OpenAlex／CrossRef 補齊書目；找不到 DOI 的標「書目待確認」，可按「編輯書目」修正。
 - **專案**：像 Zotero 一樣用專案與資料夾整理參考文獻；一鍵複製（貼到 Word 保留斜體）或下載 APA 第 7 版參考文獻 Word 檔，也能匯出 RIS、BibTeX 與文中引用。
@@ -88,7 +87,7 @@ python tools/serve.py
 | 檔案 | 內容 |
 |---|---|
 | `index.html`、`styles.css`、`app.js` | 網站本體 |
-| `data.js` | 201 篇文獻資料 |
+| `vault.json`、`vault-m.json` | 加密的私人文獻庫（`tools/build-vault.js` 產生） |
 | `weekly.js` | 每週推薦（自動產生） |
 | `firebase-config.js`、`firestore.rules` | 登入設定與資料庫規則 |
 | `manifest.webmanifest`、`sw.js`、`icons/` | 安裝成 App 與離線功能 |
@@ -96,4 +95,3 @@ python tools/serve.py
 | `.github/workflows/pages.yml` | 自動發布與每週更新 |
 | `tools/serve.py` | 本機伺服器（含 PDF 代抓） |
 | `tools/weekly-update.js` | 更新每週推薦 |
-| `tools/build-data.js`、`tools/find-pdfs.js` | 重建 `data.js`、更新免費 PDF 連結 |

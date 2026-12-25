@@ -6,10 +6,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 const TOPICS = [
-  ['patent', 'patent knowledge graph'],
-  ['patent', 'technology opportunity discovery patent'],
-  ['patent', 'large language model patent analysis'],
-  ['creativity', 'generative AI creativity human collaboration'],
+  ['other', 'ESG sustainability disclosure'],
+  ['other', 'supply chain digital transformation'],
   ['genai', 'generative AI knowledge work productivity'],
   ['theory', 'generative AI information systems research'],
   ['agent', 'agentic AI autonomous agents organizations'],
@@ -26,9 +24,9 @@ const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function existingDois() {
-  const src = fs.readFileSync(path.join(ROOT, 'data.js'), 'utf8');
-  const m = src.match(/window\.LS_DATA=(\[.*?\]);\n/s);
-  return new Set(JSON.parse(m[1]).map(a => norm(a.doi)).filter(Boolean));
+  const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'vault-m.json'), 'utf8'));   // 只有代碼，沒有書目
+  const id = d => require('crypto').createHash('sha256').update('id|' + d).digest('hex').slice(0, 24);
+  return { has: d => Object.hasOwn(m, id(d)) };
 }
 
 async function getJson(url) {
