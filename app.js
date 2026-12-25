@@ -922,13 +922,13 @@ const NAV = [
   { h: '#/meet', n: '會議', i: 'video', g: 'mine' },
   { h: '#/today', n: '今日', i: 'today' },
   { h: '#/foryou', n: '為你推薦', i: 'star' },
-  { h: '#/charts', n: '排行榜', i: 'chart' },
-  { h: '#/categories', n: '分類', i: 'grid' },
   { h: '#/search', n: '搜尋文獻', i: 'search' },
+  { h: '#/categories', n: '分類', i: 'grid' },
   { h: '#/explore', n: '新增文獻', i: 'plus' },
   { h: '#/insights', n: '研究洞察', i: 'insight' },
+  { h: '#/charts', n: '排行榜', i: 'chart', g: 'today' },   // 不放在選單，從「今日」頁進去
 ];
-const TABS = ['#/today', '#/charts', '#/categories', '#/search', '#/library'];
+const TABS = ['#/today', '#/search', '#/categories', '#/projects', '#/library'];
 const DEF_F = () => ({ top: false, matched: false, review: false, cat: 'all', year: 'all', j: 'all', oa: false, pdf: false, unread: false, zh: false, sort: 'rel' });
 const ui = { chart: 'hot', chartCat: 'all', cite: 'apa', libFilter: 'all', libTag: null, libSort: 'updated', ext: 'openalex', q: '', f: DEF_F(), limit: 30, catSort: 'hot', absTr: {} };
 const scrollPos = {};
@@ -979,7 +979,7 @@ function render() {
 }
 function renderNav() {
   const r0 = parseHash().parts[0] || 'today';
-  const active = r0 === 'category' ? '#/categories' : r0 === 'project' ? '#/projects' : r0 === 'article' ? null : '#/' + r0;
+  const active = r0 === 'charts' ? '#/today' : r0 === 'category' ? '#/categories' : r0 === 'project' ? '#/projects' : r0 === 'article' ? null : '#/' + r0;
   const counts = {}; ALL.forEach(a => counts[a.cat] = (counts[a.cat] || 0) + 1);
   const libN = Object.values(S.lib).filter(e => e.saved).length;
   const { h } = parseHash();
@@ -988,7 +988,7 @@ function renderNav() {
   $('#sideNav').innerHTML = s;
   const m = me(); const ac = $('#acctChip');
   if (ac) { ac.innerHTML = `${avatar(m.avatar, 26)}<span class="ac-name"><b>${esc(m.guest && !S.profile.name ? '訪客' : m.name)}</b><small> · ${m.guest ? '未登入' : '已同步'}</small></span><svg class="ac-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>`; ac.classList.toggle('on', r0 === 'account'); ac.setAttribute('aria-expanded', !!$('.menu-pop')); }
-  $('#tabbar').innerHTML = TABS.map(t => { const n = NAV.find(x => x.h === t); return `<a class="tab ${active === t ? 'on' : ''}" href="${t}">${icon(n.i)}<span>${({ '排行榜': '排行', '我的書庫': '書庫', '搜尋文獻': '搜尋' })[n.n] || n.n}</span></a>`; }).join('');
+  $('#tabbar').innerHTML = TABS.map(t => { const n = NAV.find(x => x.h === t); return `<a class="tab ${active === t ? 'on' : ''}" href="${t}">${icon(n.i)}<span>${({ '我的專案': '專案', '我的書庫': '書庫', '搜尋文獻': '搜尋' })[n.n] || n.n}</span></a>`; }).join('');
 }
 function renderCmpBar() {
   const b = $('#cmpBar'); const ids = S.compare.filter(id => BYID.get(id));
@@ -1068,6 +1068,7 @@ function pageToday() {
   const hits = take(picks.filter(a => a.top).sort(byScore), 6);
   const free = take(picks.filter(a=>a.pdf).sort(byScore), 6);
   const latest = take(picks.slice().sort(byAdded), 4);
+  const ranked = picks.slice().sort(byScore).slice(0, 4);   // 排行榜照實際名次，不排除別區出現過的
   const group = (heading, url, articles, hint='') => !articles.length ? '' :
     `<section class="discover-block"><div class="discover-title"><h3>${heading}</h3>${hint ? `<small>${esc(hint)}</small>` : ''}<a href="${url}">查看全部 ${icon('arrow')}</a></div>
      <div class="discover-list">${articles.map(a=>`<article class="discover-paper">${cover(a,'sm')}<div>
@@ -1085,6 +1086,7 @@ function pageToday() {
     <div class="spot-pair">${topic('creativity','creative','人機協作創意','探索 AI 如何影響創作')}${topic('patent','patent','專利與知識圖譜','發掘新技術機會')}</div>
     <section class="topic-rail"><div class="discover-title"><h3>熱門主題</h3><a href="#/categories">所有分類 ${icon('arrow')}</a></div>
     <div class="topic-links">${[['agent','AI Agent'],['genai','生成式 AI'],['theory','AI 理論'],['decision','AI 決策'],['ethics','AI 倫理'],['token','數位金融']].map(([k,title],i)=>`<a href="#/category/${k}"><img class="tp-img" src="artwork/topic-${k}.svg" alt="" width="48" height="48"><span>${title}</span></a>`).join('')}</div></section>
+    ${group('排行榜','#/charts',ranked,'目前最熱門')}
     ${group('本週新文獻','#/charts?tab=week',weekly,WK.updated?'更新於 '+WK.updated:'')}
     ${!fy.hasI ? `<div class="tune-row">${icon('star')}<span>想看更貼近你研究的文獻？</span><button class="btn soft" data-action="int-open">選擇研究興趣</button></div>`:''}
     ${group('IS 期刊精選','#/search?top=1',hits)}
@@ -1236,21 +1238,54 @@ function pushHistory(q) { q = q.trim(); if (!q) return; S.history = [q].concat(S
 
 /* ================= 學校圖書館 =================
    只負責「帶到學校圖書館自己的網站」：登入在學校的頁面完成，這裡不會經手帳號密碼，也不會自動下載。
-   要加其他學校，在 SCHOOLS 補一筆：full＝用篇名查全文（會要求登入），journal＝查期刊有沒有訂（不用登入）。 */
+   要加其他學校，在 SCHOOLS 補一筆：full＝用篇名查全文（查詢不用登入，點結果的篇名才登入），journal＝查期刊有沒有訂（不用登入，沒有可省略）。
+   copy：該校要先登入才能搜尋，網址帶不進篇名，所以按下時先把篇名複製好。
+   下面的網址都取自各校圖書館官網（2026-12 確認）；多數學校用同一套 Primo，用 primo() 產生。 */
+const mailOf = d => new RegExp('@(.+\\.)?' + d.replace(/\./g, '\\.') + '$', 'i');
+const primo = (name, short, k, inst, help, scope = 'MyInst_and_CI', mail = k + '.edu.tw') => {
+  const base = `https://${k}.primo.exlibrisgroup.com/discovery/`, vid = `vid=886${inst}:886${inst}&lang=zh-tw`;
+  return { name, short, host: k + '.primo.exlibrisgroup.com', mail: mailOf(mail), help,
+    full: t => `${base}search?${vid}&tab=Everything&search_scope=${scope}&query=any,contains,${encodeURIComponent(t)}` };
+};
 const SCHOOLS = {
   ntub: { name: '國立臺北商業大學', short: '北商大', host: 'eresources.ntub.edu.tw', mail: /@(.+\.)?ntub\.edu\.tw$/i, help: 'https://library.ntub.edu.tw/wSite/ct?xItem=2890&ctNode=798&mp=1',
-    full: t => 'https://eresources.ntub.edu.tw/searchRedirectEDS?searchKey=' + encodeURIComponent(t),
-    journal: j => 'https://eresources.ntub.edu.tw/resourceList?mode=simple&pageType=search&resourceType=journal&searchBlockType=resource&searchInput=' + encodeURIComponent(j) }
+    // 走圖書館自己的「整合查詢」。不要用 /searchRedirectEDS：北商大沒有設定 EBSCO 學校代碼，登入後會出錯。
+    // ScienceDirect 在整合查詢裡只回傳「無題名」，所以 Elsevier（DOI 10.1016）直接從圖書館的登入入口轉到 ScienceDirect。
+    full: (t, doi) => /^10\.1016\//.test(doi || '')
+      ? 'https://eresources.ntub.edu.tw/sendURLApiV3?hyintid=81005&linktype=1&url=' + encodeURIComponent('https://www.sciencedirect.com/search?qs=' + encodeURIComponent(t))
+      : 'https://eresources.ntub.edu.tw/searchResult?centralized=N&decentralized=Y&mode=simple&searchField=TI'
+        + (/[\u4e00-\u9fff]/.test(t) ? ['17184', '20015', '40048'] : ['10121L101', '84998', '80961', '80644']).map(d => '&db=' + d).join('') + '&searchInput=' + encodeURIComponent(t),
+    journal: j => 'https://eresources.ntub.edu.tw/resourceList?mode=simple&pageType=search&resourceType=journal&searchBlockType=resource&searchInput=' + encodeURIComponent(j) },
+  ntu: primo('國立臺灣大學', '臺大', 'ntu', 'NTU_INST', 'https://www.lib.ntu.edu.tw/network'),
+  ntut: { name: '國立臺北科技大學', short: '北科大', host: 'search.lib.ntut.edu.tw', mail: mailOf('ntut.edu.tw'), help: 'https://lib.ntut.edu.tw/', copy: true,
+    full: () => 'https://search.lib.ntut.edu.tw/ntut/jumper/index.jsp' },
+  ntust: { name: '國立臺灣科技大學', short: '臺科大', host: 'EBSCO（臺科大圖書館）', mail: mailOf('ntust.edu.tw'), help: 'https://library.ntust.edu.tw/p/412-1049-178.php?Lang=zh-tw',
+    full: t => 'https://search.ebscohost.com/login.aspx?direct=true&authtype=ip,guest&custid=s3143671&groupid=main&profile=eds&bquery=' + encodeURIComponent(t) },
+  ntpu: { name: '國立臺北大學', short: '北大', host: 'ntpu.summon.serialssolutions.com', mail: mailOf('ntpu.edu.tw'), help: 'https://library.ntpu.edu.tw/',
+    full: t => 'https://ntpu.summon.serialssolutions.com/#!/search?ho=t&l=zh-TW&q=' + encodeURIComponent(t) },
+  nccu: primo('國立政治大學', '政大', 'nccu', 'NCCU_INST', 'https://www.lib.nccu.edu.tw/'),
+  nthu: primo('國立清華大學', '清大', 'nthu', 'UST_NTHU', 'https://www.lib.nthu.edu.tw/', 'MyInst_and_CI_NoResearch'),
+  nycu: primo('國立陽明交通大學', '陽明交大', 'nycu', 'UST_NYCU', 'https://www.lib.nycu.edu.tw/'),
+  ntnu: { name: '國立臺灣師範大學', short: '臺師大', host: 'EBSCO（臺師大圖書館）', mail: mailOf('ntnu.edu.tw'), help: 'https://www.lib.ntnu.edu.tw/service/database_03.jsp',
+    full: t => 'https://research.ebsco.com/c/bnhxo7/search/results?acr_values=guest&q=' + encodeURIComponent(t) },
+  ncu: primo('國立中央大學', '中央', 'ncu', 'UST_NCU', 'https://lib.ncu.edu.tw/service/libvpn.php'),
+  ccu: primo('國立中正大學', '中正', 'ccu', 'CCU_INST', 'https://lib.ccu.edu.tw/p/426-1011-195.php?Lang=zh-tw'),
+  nchu: primo('國立中興大學', '中興', 'nchu', 'NCHU_INST', 'https://www.lib.nchu.edu.tw/'),
+  nsysu: primo('國立中山大學', '中山', 'nsysu', 'NSYSU_INST', 'https://lis.nsysu.edu.tw/p/404-1001-313656.php?Lang=zh-tw'),
+  ncku: primo('國立成功大學', '成大', 'ncku', 'NCKU_INST', 'https://www.lib.ncku.edu.tw/'),
+  cgu: { name: '長庚大學', short: '長庚', host: 'primon.lib.cgu.edu.tw', mail: mailOf('cgu.edu.tw'), help: 'https://www.cgu.edu.tw/library/Contents?nodeId=12573',
+    full: t => 'https://primon.lib.cgu.edu.tw/primo-explore/search?vid=CGU_N&lang=zh_TW&query=any,contains,' + encodeURIComponent(t) }
 };
+const copyTitle = t => navigator.clipboard?.writeText(t).then(() => toast('已複製篇名，登入圖書館後貼上搜尋'), () => toast('請手動複製篇名，登入圖書館後貼上搜尋'));
 // 沒選過時，用學校信箱登入的人自動帶入；選「不使用」會存成空字串
 const mySchool = () => { const k = prefOf().school; return SCHOOLS[k !== undefined ? k : Object.keys(SCHOOLS).find(x => SCHOOLS[x].mail.test(me().email || ''))] || null; };
 const needSub = a => !!(a && a.doi && !a.pdf && !a.oa && !a.oaUrl);
 // 還沒選學校時也叫同一個名字：按下去先選學校，選好就直接開這一篇
-const libBtn = (a, cls) => { const sc = mySchool(); if (cls !== 'act') cls = 'btn ' + cls; return sc ? `<a class="${cls}" href="${esc(sc.full(a.t))}" target="_blank" rel="noopener noreferrer">${icon('book')}用學校圖書館開啟</a>` : `<button class="${cls}" data-action="school-open" data-t="${esc(a.t)}">${icon('book')}用學校圖書館開啟</button>`; };
-function schoolSheet(title) {
-  ui.schoolFor = title || null; const cur = mySchool();
+const libBtn = (a, cls) => { const sc = mySchool(); if (cls !== 'act') cls = 'btn ' + cls; return sc ? `<a class="${cls}" href="${esc(sc.full(a.t, a.doi))}" target="_blank" rel="noopener noreferrer"${sc.copy ? ` data-copy-title="${esc(a.t)}"` : ''}>${icon('book')}用學校圖書館開啟</a>` : `<button class="${cls}" data-action="school-open" data-t="${esc(a.t)}" data-doi="${esc(a.doi || '')}">${icon('book')}用學校圖書館開啟</button>`; };
+function schoolSheet(title, doi) {
+  ui.schoolFor = title ? [title, doi] : null; const cur = mySchool();
   openSheet(`<h3>學校圖書館</h3><p class="lead">${title ? '先選你的學校，選好會直接到學校圖書館查這一篇。' : '選好學校後，文獻頁的「用學校圖書館開啟」會帶你到學校圖書館查全文。'}</p>
-    <div class="opt-list">${Object.entries(SCHOOLS).map(([k, x]) => `<button class="opt" data-action="school-set" data-v="${k}" aria-pressed="${cur === x}">${icon('book')}<div style="flex:1"><b>${x.name}</b><small>${x.host}</small></div>${cur === x ? icon('check') : ''}</button>`).join('')}
+    <div class="opt-list">${Object.entries(SCHOOLS).map(([k, x]) => `<button class="opt" data-action="school-set" data-v="${k}" aria-pressed="${cur === x}">${icon('book')}<div style="flex:1"><b>${x.name}</b><small>${x.short}</small></div>${cur === x ? icon('check') : ''}</button>`).join('')}
     <button class="opt" data-action="school-set" data-v="" aria-pressed="${!cur}">${icon('x')}<div style="flex:1"><b>不選擇</b><small>之後按按鈕時再選</small></div>${!cur ? icon('check') : ''}</button></div>
     <p class="notice mt">${icon('lock')}<span>帳號密碼請只在學校圖書館的網站輸入。LitSpace 不會要求、也不會保存你的學校帳密。</span></p>`);
 }
@@ -1270,7 +1305,7 @@ function pdfSection(a) {
   else if (a.review) card = '<p class="muted">書目尚待確認，請先核對原始來源再匯入 PDF。</p>';
   else {
     const sc = mySchool(); const link = (u, cls, ic, t) => `<a class="btn ${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${icon(ic)}${t}</a>`;
-    card = `<div class="pdf-card"><span class="doc">${icon('lock')}</span><div class="txt"><b>需要訂閱</b><span>${sc ? `到${sc.short}圖書館登入後查全文，再把 PDF 匯入` : '可透過學校圖書館的資料庫取得全文'}</span></div><div class="acts">${libBtn(a, 'dark')}${sc && a.j && a.j !== '未知來源' ? link(sc.journal(a.j), 'soft', 'search', '查學校有沒有訂') : ''}${a.url ? link(a.url, 'soft', 'external', '出版社頁面') : ''}</div></div>${sc ? `<p class="small muted lib-note">帳號密碼只在圖書館網站（${sc.host}）輸入，LitSpace 不會經手。查不到時可先看學校有沒有訂這本期刊。<a href="${esc(sc.help)}" target="_blank" rel="noopener noreferrer">登入說明</a></p>` : ''}`;
+    card = `<div class="pdf-card"><span class="doc">${icon('lock')}</span><div class="txt"><b>需要訂閱</b><span>${sc ? (sc.copy ? `按下會先複製篇名，登入${sc.short}圖書館後貼上搜尋，下載 PDF 再回來匯入` : `在${sc.short}圖書館的結果點這篇論文，登入後下載 PDF，再回來匯入`) : '可透過學校圖書館的資料庫取得全文'}</span></div><div class="acts">${libBtn(a, 'dark')}${sc && sc.journal && a.j && a.j !== '未知來源' ? link(sc.journal(a.j), 'soft', 'search', '查學校有沒有訂') : ''}${a.url ? link(a.url, 'soft', 'external', '出版社頁面') : ''}</div></div>${sc ? `<p class="small muted lib-note">帳號密碼只在學校的登入頁輸入，LitSpace 不會經手。${sc.journal ? '查不到時可先看學校有沒有訂這本期刊。' : '查不到時，通常是學校沒有訂這一篇。'}<a href="${esc(sc.help)}" target="_blank" rel="noopener noreferrer">登入說明</a></p>` : ''}`;
   }
   return `<section class="section" id="pdfSec">${secHead('全文', '')}${card}${drop}</section>`;
 }
@@ -1736,18 +1771,12 @@ function installSection() {
 /* ================= 帳號頁 ================= */
 function pageAccount() {
   const m = me();
-  const ents = Object.entries(S.lib).filter(([id, e]) => e.saved && BYID.get(id));
-  const nNotes = ents.filter(([, e]) => e.note).length, nDone = ents.filter(([, e]) => e.status === 'done').length;
   let h = `<div class="page-head"><div><div class="eyebrow">${m.guest ? '訪客模式' : '個人帳號'}</div><h2>設定</h2></div></div>
   <div class="acct-card">${avatar(m.avatar, 88, m.name)}
     <div class="acct-main"><h3>${esc(m.name)}</h3>
       <p>${m.guest ? '尚未登入：書庫只存在這台電腦的瀏覽器' : esc(m.email || '')}</p>
       ${m.guest ? '' : `<p class="small"><span class="dot-ok"></span><span id="syncState">${esc(AUTH.sync || '雲端書庫已連線')}</span></p>`}</div>
-    <div class="acct-acts">${m.guest ? (AUTH.enabled ? `<button class="btn" data-action="login-open">登入</button><button class="btn soft" data-action="register-open">建立帳號</button>` : '') : '<button class="btn soft" data-action="logout">登出</button>'}</div></div>
-  <div class="lib-stats mt" style="grid-template-columns:repeat(3,1fr)">
-    <a class="lib-stat" href="#/library"><b>${ents.length}</b><small>${icon('book')}收藏</small></a>
-    <div class="lib-stat"><b>${nDone}</b><small>${icon('check')}已讀</small></div>
-    <div class="lib-stat"><b>${nNotes}</b><small>${icon('note')}筆記</small></div></div>`;
+    <div class="acct-acts">${m.guest ? (AUTH.enabled ? `<button class="btn" data-action="login-open">登入</button><button class="btn soft" data-action="register-open">建立帳號</button>` : '') : '<button class="btn soft" data-action="logout">登出</button>'}</div></div>`;
   if (!AUTH.enabled) h += `<p class="notice mt">${icon('info')}<span>${AUTH.err ? esc(AUTH.err) + '。' : ''}登入功能尚未開啟。網站管理者在 <b>firebase-config.js</b> 填入 Firebase 設定後，就能用 Google 或 Email 註冊登入（步驟見 README）。現在可以先在下方設定名稱和頭像。</span></p>`;
   h += `<section class="section">${secHead('個人資料', m.guest ? '存在這台電腦' : '會同步到你的帳號')}
     <form class="hstack" data-form="profile" style="max-width:520px"><input class="field" name="name" maxlength="40" value="${esc(m.guest ? S.profile.name : m.name)}" placeholder="你的名稱" style="flex:1" data-k="pname"><button class="btn" type="submit">儲存名稱</button></form>
@@ -1759,7 +1788,6 @@ function pageAccount() {
     <button class="opt" data-action="theme">${icon('moon')}<div style="flex:1"><b>深色模式</b><small>目前：${document.documentElement.classList.contains('dark') ? '深色' : '淺色'}</small></div></button>
     <button class="opt" data-action="menu-lang">${icon('translate')}<div style="flex:1"><b>語言與翻譯</b><small>介面繁體中文・翻譯引擎：${S.tr === 'builtin' ? '瀏覽器內建' : 'Google'}</small></div></button>
     <button class="opt" data-action="school-open">${icon('book')}<div style="flex:1"><b>學校圖書館</b><small>${mySchool() ? mySchool().name : '尚未選擇'}</small></div></button>
-    <a class="opt" href="#/projects">${icon('folder')}<div style="flex:1"><b>專案</b><small>${allProj().length} 個專案</small></div></a>
     <button class="opt" data-action="open-backup">${icon('download')}<div style="flex:1"><b>備份與還原</b><small>下載或匯入備份檔</small></div></button></div></section>`;
   h += `<section class="section" id="privacy">${secHead('隱私權與授權', '')}<div class="lg-box">${legalHtml()}</div></section>`;
   h += installSection();
@@ -2295,7 +2323,6 @@ function acctMenu(anchor) {
   const row = (act, ic, label, v = '', extra = '') => `<button role="menuitem" data-action="${act}" ${v ? `data-v="${v}"` : ''}>${icon(ic)}<span>${label}</span>${extra}</button>`;
   const el = document.createElement('div'); el.className = 'menu-pop'; el.setAttribute('role', 'menu');
   el.innerHTML = `<div class="mp-mail">${m.guest ? '訪客模式・資料存在這台電腦' : esc(m.email || m.name)}</div>
-    ${row('menu-go', 'book', '我的書庫', '#/library')}${row('menu-go', 'folder', '我的專案', '#/projects')}<hr>
     ${row('menu-go', 'gear', '設定', '#/account', '<kbd>Ctrl ,</kbd>')}
     ${row('rd-look', 'read', '閱讀外觀')}
     ${row('menu-lang', 'globe', '語言')}
@@ -2431,7 +2458,7 @@ function guideHtml() {
     ['找文獻', [
       ['今日', '可直接搜尋，繼續閱讀或回到專案。下方可瀏覽精選專題、熱門主題及本週新文獻。'],
       ['為你推薦', '依研究興趣，以及你收藏、評分、寫筆記的文獻挑選，每篇會寫推薦原因；上方「最近的新論文」每次打開都會上網找最近 45 天的論文。按「不感興趣」可移除。'],
-      ['排行榜', '熱門、高引用、最新與每週一自動更新的本週推薦，可依分類篩選。'],
+      ['排行榜', '從「今日」頁的「排行榜 → 查看全部」進入。熱門、高引用、最新與每週一自動更新的本週推薦，可依分類篩選。'],
       ['分類', '依研究主題瀏覽，也可以依研究方法、期刊找。'],
       ['搜尋', '搜尋網站內的文獻，可依分類、年份、期刊、免費全文、有 PDF、未讀篩選與排序。快捷鍵 <kbd>/</kbd> 開搜尋頁，<kbd>Ctrl K</kbd> 在任何頁面快速搜尋與跳頁。'],
       ['搜尋文獻：本站收錄／學術資料庫', '「搜尋文獻」上方可切換：「本站收錄」只找網站收錄的文獻，打字就即時篩選；「學術資料庫」連到 OpenAlex（收錄超過兩億篇論文），<b>可以直接輸入中文</b>，系統先翻成英文再查（機器翻譯，請人工確認），按 Enter 搜尋。可以設定年份範圍（例如 2020–2027）、限定期刊、研究方法（問卷、質性、實驗、個案、文獻回顧等，依標題與摘要關鍵字判斷）、文獻類型（期刊、研討會、回顧、學位論文等）、最少引用次數與只看免費全文。看到喜歡的按「收藏」收進書庫。在本站找不到時，結果下方也有「搜尋學術資料庫」按鈕。'],
@@ -2939,6 +2966,7 @@ function toggleCompare(id) {
   }
 }
 document.addEventListener('click', ev => {
+  const ct = ev.target.closest('[data-copy-title]'); if (ct) copyTitle(ct.dataset.copyTitle);
   if ($('.menu-pop') && !ev.target.closest('.menu-pop') && !ev.target.closest('[data-action="acct-menu"]')) closeMenu();
   const pal = ev.target.closest('[data-pal]');
   if (pal) { const it = palItems[+pal.dataset.pal]; closePalette(); it && it.run(); return; }
@@ -3021,8 +3049,8 @@ document.addEventListener('click', ev => {
     case 'rd-look': closeMenu(); rdLookSheet(); break;
     case 'rd-fig-page': RD.mode = 'page'; RD.cur = +v; rdRender(); break;
     case 'legal': legalSheet(v); break;
-    case 'school-open': schoolSheet(t.dataset.t); break;
-    case 'school-set': { const p = prefOf(); p.school = v || ''; p.updated = Date.now(); saveState(); const title = ui.schoolFor; ui.schoolFor = null; if (v && title) window.open(SCHOOLS[v].full(title), '_blank', 'noopener'); closeSheet(); render(); toast(v ? '已選擇' + SCHOOLS[v].name : '已取消選擇學校'); break; }
+    case 'school-open': schoolSheet(t.dataset.t, t.dataset.doi); break;
+    case 'school-set': { const p = prefOf(); p.school = v || ''; p.updated = Date.now(); saveState(); const want = ui.schoolFor; ui.schoolFor = null; if (v && want && SCHOOLS[v].copy) copyTitle(want[0]); if (v && want) window.open(SCHOOLS[v].full(...want), '_blank', 'noopener'); closeSheet(); render(); toast(v ? '已選擇' + SCHOOLS[v].name : '已取消選擇學校'); break; }
     case 'pv-ga': if (statsOff()) { localStorage.removeItem('ls-noga'); toast(navigator.doNotTrack === '1' ? '瀏覽器開了「不要追蹤」，統計仍不會啟用' : '已開啟匿名訪客統計，重新整理後生效'); } else { localStorage.setItem('ls-noga', '1'); if (STATS.an) try { STATS.mod.setAnalyticsCollectionEnabled(STATS.an, false); } catch {} toast('已關閉匿名訪客統計'); } render(); break;
     case 'pv-tr': S.tr = S.tr === 'builtin' ? 'google' : 'builtin'; builtin = null; saveState(); render(); toast(S.tr === 'google' ? '改用 Google 翻譯' : '改用瀏覽器內建翻譯（不外傳）'); break;
     case 'pv-live': { const p = prefOf(); p.live = p.live === false; p.updated = Date.now(); saveState(); ui.live = null; render(); toast(p.live ? '已開啟：依興趣上網找新論文' : '已關閉：不再把興趣關鍵字送到 OpenAlex'); break; }
