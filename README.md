@@ -20,7 +20,7 @@
 
 ## 二、每週推薦（自動連網更新）
 
-- `tools/weekly-update.js` 會到 OpenAlex 找最近 60 天新發表、和本站主題（專利知識圖譜、人機協作創意、生成式 AI、AI Agent…）相關的期刊論文，挑 20 篇並翻譯中文標題，寫進 `weekly.js`。
+- `tools/weekly-update.js` 會到 OpenAlex 找最近 60 天新發表、和本站主題（生成式 AI、AI Agent、AI 決策與治理等）相關的期刊論文，挑 20 篇並翻譯中文標題，寫進 `weekly.js`。
 - GitHub Actions 每週一 09:00（台灣時間）自動執行並重新發布；想馬上更新，到 Actions →「發布網站與每週更新」→ **Run workflow**。
 - 本機手動更新：`node tools/weekly-update.js`
 - 首頁「本週推薦」與排行榜「每週推薦」會顯示這些論文；收藏後會永久留在你的書庫，不會因為下週換榜而消失。

@@ -122,14 +122,14 @@ const starSvg = f => `<svg viewBox="0 0 24 24" fill="${f ? 'currentColor' : 'non
 
 /* ================= 分類（低飽和單一色調） ================= */
 const CATS = {
-  patent:     { name: '專利與知識圖譜',   tone: '#c46a3a', icon: 'lightbulb', desc: '專利探勘、知識圖譜、TRL 與技術機會發現' },
-  creativity: { name: '人機協作創意',     tone: '#8b5fc0', icon: 'palette',   desc: '生成式 AI 與人類創意、創意自我效能' },
   genai:      { name: '生成式 AI 應用',   tone: '#2f78c4', icon: 'wand',      desc: '知識工作、平台、圖像生成與企業導入' },
-  theory:     { name: '生成式 AI 理論',   tone: '#4b5fae', icon: 'layers',    desc: '理論框架、研究方法論與綜述' },
   agent:      { name: 'AI Agent',         tone: '#2a8c6e', icon: 'bot',       desc: 'Agentic AI、AI 代理與量化研究' },
   decision:   { name: 'AI 決策',          tone: '#c08a1e', icon: 'scale',     desc: '演算法厭惡、AI 輔助決策與決策效果' },
-  token:      { name: 'Token 經濟與 NFT', tone: '#b35680', icon: 'coins',     desc: 'Token 商業、NFT 與自主金融' },
   ethics:     { name: 'AI 倫理與治理',    tone: '#278592', icon: 'shield',    desc: '負責任 AI、倫理與治理' },
+  theory:     { name: '生成式 AI 理論',   tone: '#4b5fae', icon: 'layers',    desc: '理論框架、研究方法論與綜述' },
+  token:      { name: 'Token 經濟與 NFT', tone: '#b35680', icon: 'coins',     desc: 'Token 商業、NFT 與自主金融' },
+  creativity: { name: '人機協作創意',     tone: '#8b5fc0', icon: 'palette',   desc: '生成式 AI 與人類創意、創意自我效能' },
+  patent:     { name: '專利與知識圖譜',   tone: '#c46a3a', icon: 'lightbulb', desc: '專利探勘、知識圖譜、TRL 與技術機會發現' },
   other:      { name: '其他主題',         tone: '#6f7480', icon: 'more',      desc: 'AI 採用、對話式 AI 與其他' },
 };
 const JCOL = { ISR: '#1f4f86', MISQ: '#8e2c2c', JMIS: '#1d5c4c', JAIS: '#4b3f7a', ISJ: '#22596b', EJIS: '#7a5b22', JSIS: '#33456e', JIT: '#6e3550', DSS: '#2c4a5a', 'I&M': '#8a4b26' };
@@ -953,7 +953,7 @@ function render() {
     else if (r === 'charts') { if (qs.get('tab') && changed) ui.chart = qs.get('tab'); [title, html] = pageCharts(); }
     else if (r === 'categories') [title, html] = pageCategories();
     else if (r === 'category') { [title, html] = pageCategory(parts[1]); back = true; }
-    else if (r === 'search') { if (changed && (qs.has('pdf')||qs.has('top')||qs.has('new')||qs.has('review'))) { ui.f = DEF_F(); ui.scope='site'; ui.f.pdf=qs.has('pdf'); ui.f.top=qs.has('top'); ui.f.review=qs.has('review'); if(qs.has('new'))ui.f.sort='new'; ui.q = ''; ui.delta=false; } [title, html] = pageSearch(); }
+    else if (r === 'search') { if (changed && qs.get('w')) { ui.scope = 'world'; ui.q = ext.q = qs.get('w').slice(0, 200); ext.results = null; setTimeout(runOpenAlex, 0); } if (changed && (qs.has('pdf')||qs.has('top')||qs.has('new')||qs.has('review'))) { ui.f = DEF_F(); ui.scope='site'; ui.f.pdf=qs.has('pdf'); ui.f.top=qs.has('top'); ui.f.review=qs.has('review'); if(qs.has('new'))ui.f.sort='new'; ui.q = ''; ui.delta=false; } [title, html] = pageSearch(); }
     else if (r === 'library') [title, html] = pageLibrary();
     else if (r === 'meet') [title, html] = window.LitMeet?.meetingPage(parts[1]) || ['會議','<p>會議元件尚未載入，請重新整理網頁。</p>'];
     else if (r === 'projects') [title, html] = pageProjects();
@@ -1003,11 +1003,11 @@ function hydrateIcons() { document.querySelectorAll('.i[data-i]').forEach(el => 
 function spotArt(kind) {
   const W = 520, H = 300; let g = '';
   if (kind === 'creative') {
-    // 兩組同心圓交疊：人與 AI 的協作
+    // 兩組同心圓交疊
     for (let i = 0; i < 9; i++) { const r = 30 + i * 17; g += `<circle cx="300" cy="150" r="${r}" opacity="${(0.55 - i * 0.05).toFixed(2)}"/><circle cx="395" cy="150" r="${r}" opacity="${(0.55 - i * 0.05).toFixed(2)}"/>`; }
     g += '<path d="M347.5 60 L347.5 240" stroke-dasharray="2 6" opacity=".6"/><circle cx="347.5" cy="150" r="4" fill="currentColor" stroke="none"/>';
   } else {
-    // 節點網絡與網格：專利與知識圖譜
+    // 節點網絡與網格
     let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
     for (let x = 180; x <= W; x += 34) g += `<path d="M${x} 0V${H}" opacity=".12"/>`;
     for (let y = 14; y <= H; y += 34) g += `<path d="M180 ${y}H${W}" opacity=".12"/>`;
@@ -1041,16 +1041,29 @@ function heroCard(d, book, project) {
   const proj = project ? `<a class="hero-proj" href="#/project/${esc(project.id)}">${icon('folder')}<span>最近的專案：<b>${esc(project.name)}</b></span></a>` : '';
   return `<section class="hero"><div class="hero-in"><h2>${hi}${nm ? '，' + esc(nm) : ''}</h2>${cont}${proj}</div><img class="hero-art" src="artwork/litspace-hero.webp" alt="" aria-hidden="true"></section>`;
 }
+// 精選專題的兩張卡：選過興趣 → 用他的興趣；沒選但有收藏 → 用收藏最多的分類；都沒有 → ESG 與生成式 AI。
+// 不要寫死成網站主人自己的研究題目。興趣多於兩項時每天輪替。
+function featuredTopics() {
+  const n = {}; ALL.forEach(a => n[a.cat] = (n[a.cat] || 0) + 1);
+  const cat = k => CATS[k] && k !== 'other' && n[k] ? { id: k, tag: `精選專題 · ${n[k]} 篇`, h: CATS[k].name, p: CATS[k].desc, url: '#/category/' + k } : null;
+  const web = (zh, en, p = '看學術資料庫的相關論文') => ({ id: zh, tag: '精選專題', h: zh, p, url: '#/search?w=' + encodeURIComponent(en || zh) });
+  const p = prefOf();
+  let mine = p.cats.map(cat).concat(p.kw.map(x => web(x.zh, x.en))).filter(Boolean);
+  if (!mine.length) {
+    const c = {}; Object.entries(S.lib).forEach(([id, e]) => { const a = e.saved && BYID.get(id); if (a) c[a.cat] = (c[a.cat] || 0) + 1; });
+    mine = Object.entries(c).sort((x, y) => y[1] - x[1]).map(x => cat(x[0])).filter(Boolean).slice(0, 2);
+  }
+  if (mine.length > 2) { const d = Math.floor(Date.now() / 864e5) % mine.length; mine = mine.slice(d).concat(mine.slice(0, d)); }
+  for (const x of [web('永續 ESG', 'ESG sustainability', '企業永續、資訊揭露與治理'), cat('genai'), cat('agent')]) if (x && !mine.some(y => y.id === x.id)) mine.push(x);
+  return mine.slice(0, 2);
+}
 function pageToday() {
   const d = new Date();
   const date = d.toLocaleDateString(LOC, { month: 'long', day: 'numeric', weekday: 'long' });
-  const topic = (k, art, headline, short) => {
-    const count = ALL.filter(a => a.cat === k).length;
-    return `<a href="#/category/${k}" class="spot ${art}">
+  const topic = (x, art) => `<a href="${esc(x.url)}" class="spot ${art}">
       ${spotArt(art)}
-      <div><span>精選專題 · ${count} 篇</span><h3>${headline}</h3><p>${short}</p></div><strong>探索專題 ${icon('arrow')}</strong>
+      <div><span>${x.tag}</span><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div><strong>探索專題 ${icon('arrow')}</strong>
     </a>`;
-  };
   const reading = Object.entries(S.lib).filter(([id,e]) => e.saved && e.status === 'reading' && BYID.has(id))
     .sort((a,b) => (b[1].lastRead || b[1].updated) - (a[1].lastRead || a[1].updated)).map(([id]) => BYID.get(id));
   const project = allProj().slice().sort((a,b) => b.updated-a.updated)[0];
@@ -1083,7 +1096,7 @@ function pageToday() {
     ${heroCard(d, currentBook, project)}
     ${group('為你推薦','#/foryou',recommend)}
     ${watchStrip()}
-    <div class="spot-pair">${topic('creativity','creative','人機協作創意','探索 AI 如何影響創作')}${topic('patent','patent','專利與知識圖譜','發掘新技術機會')}</div>
+    <div class="spot-pair">${featuredTopics().map((x, i) => topic(x, i ? 'patent' : 'creative')).join('')}</div>
     <section class="topic-rail"><div class="discover-title"><h3>熱門主題</h3><a href="#/categories">所有分類 ${icon('arrow')}</a></div>
     <div class="topic-links">${[['agent','AI Agent'],['genai','生成式 AI'],['theory','AI 理論'],['decision','AI 決策'],['ethics','AI 倫理'],['token','數位金融']].map(([k,title],i)=>`<a href="#/category/${k}"><img class="tp-img" src="artwork/topic-${k}.svg" alt="" width="48" height="48"><span>${title}</span></a>`).join('')}</div></section>
     ${group('排行榜','#/charts',ranked,'目前最熱門')}
@@ -1190,12 +1203,12 @@ function pageSearch() {
   const f = ui.f;
   const years = [...new Set(ALL.map(a => a.y).filter(y => y >= 2024))].sort((a, b) => b - a);
   const jc = {}; ALL.forEach(a => jc[a.j] = (jc[a.j] || 0) + 1); const js = Object.keys(jc).sort((a, b) => jc[b] - jc[a]);
-  const sugg = ['Generative AI', 'Knowledge Graph', 'Patent', 'Creativity', 'Agent', 'LLM', 'Trust', '知識', 'NFT', 'TRL', 'ChatGPT', 'decision'];
+  const sugg = ['Generative AI', 'ChatGPT', 'LLM', 'Agent', 'decision', 'Trust', 'adoption', 'platform', 'governance', 'NFT'];
   const tg = (v, n) => `<button class="pill ${f[v] ? 'on' : ''}" data-action="toggle-f" data-v="${v}" data-k="f-${v}" aria-pressed="${f[v]}">${n}</button>`;
   const scope = `<div class="seg scope-seg"><button class="${ui.scope !== 'world' ? 'on' : ''}" data-action="scope" data-v="site">${icon('book')}本站收錄 ${ALL.length} 篇</button><button class="${ui.scope === 'world' ? 'on' : ''}" data-action="scope" data-v="world">${icon('globe')}學術資料庫</button></div>`;
   if (ui.scope === 'world') {
     return ['搜尋文獻', `<div class="page-head"><div><div class="eyebrow">OpenAlex・超過兩億篇論文</div><h2>搜尋文獻</h2></div></div>${scope}
-    <form class="search-bar" data-form="world">${icon('globe')}<input id="q" type="search" data-input="q" data-k="q" value="${esc(ui.q)}" placeholder="輸入中文或英文關鍵字，按 Enter 搜尋，例如：專利知識圖譜" autocomplete="off" enterkeyhint="search"><button class="btn" type="submit">搜尋</button></form>
+    <form class="search-bar" data-form="world">${icon('globe')}<input id="q" type="search" data-input="q" data-k="q" value="${esc(ui.q)}" placeholder="輸入中文或英文關鍵字，按 Enter 搜尋" autocomplete="off" enterkeyhint="search"><button class="btn" type="submit">搜尋</button></form>
     ${(() => { const nOn = [ext.to || ext.from !== '2020', ext.jid, ext.method, ext.type, ext.cite, ext.oa].filter(Boolean).length; return `<div class="xf">
       <div class="xf-head"><b>${icon('filter')}篩選條件</b>${nOn ? `<span class="xf-n">${nOn}</span><button class="xf-clear" data-action="ext-reset">清除</button>` : ''}
         <label class="xf-sort">排序<select data-input="ext.sort" data-k="extsort"><option value="relevance" ${ext.sort === 'relevance' ? 'selected' : ''}>相關度</option><option value="cited" ${ext.sort === 'cited' ? 'selected' : ''}>引用次數</option><option value="new" ${ext.sort === 'new' ? 'selected' : ''}>最新</option></select></label></div>
@@ -1577,7 +1590,7 @@ function pageExplore() {
   <p class="lead-sm">已經知道是哪一篇：貼 DOI 或連結自動補齊書目，或手動輸入。想用關鍵字找論文，請到<a href="#/search" data-action="scope" data-v="world">搜尋文獻 → 學術資料庫</a>。</p>
   <div class="seg ext-tabs">${seg.map(([k, n]) => `<button class="${ui.ext === k ? 'on' : ''}" data-action="ext" data-v="${k}" data-k="ext-${k}">${n}</button>`).join('')}</div>`;
   if (ui.ext === 'openalex') {
-    h += `<form class="search-bar" data-form="oa">${icon('globe')}<input data-input="ext.q" data-k="extq" value="${esc(ext.q)}" placeholder="輸入中文或英文關鍵字，例如：專利知識圖譜、patent knowledge graph" enterkeyhint="search"><button class="btn" type="submit">搜尋</button></form>
+    h += `<form class="search-bar" data-form="oa">${icon('globe')}<input data-input="ext.q" data-k="extq" value="${esc(ext.q)}" placeholder="輸入中文或英文關鍵字，按 Enter 搜尋" enterkeyhint="search"><button class="btn" type="submit">搜尋</button></form>
     <div class="filters"><label class="pill">年份：<select data-input="ext.from" data-k="extfrom">${['2024', '2022', '2020', '2015', 'all'].map(y => `<option value="${y}" ${ext.from === y ? 'selected' : ''}>${y === 'all' ? '不限' : y + ' 以後'}</option>`).join('')}</select></label>
     <label class="pill">排序：<select data-input="ext.sort" data-k="extsort"><option value="relevance" ${ext.sort === 'relevance' ? 'selected' : ''}>相關度</option><option value="cited" ${ext.sort === 'cited' ? 'selected' : ''}>引用次數</option><option value="new" ${ext.sort === 'new' ? 'selected' : ''}>最新</option></select></label></div><div id="extResults">${extResultsHtml()}</div>`;
   } else if (ui.ext === 'doi') {
@@ -1601,7 +1614,7 @@ function doiHtml() { return ext.loading ? '<div class="spinner"></div>' : ext.er
 function extResultsHtml0() {
   if (ext.loading) return '<div class="spinner"></div>';
   if (ext.err) return `<div class="empty">${icon('info')}<h4>搜尋失敗</h4><p>${esc(ext.err)}</p></div>`;
-  if (!ext.results) return `<div class="empty">${icon('globe')}<h4>搜尋學術資料庫</h4><p>輸入中文或英文關鍵字後按搜尋，結果可一鍵加入書庫。</p><div class="suggest" style="justify-content:center">${['patent knowledge graph', 'generative AI creativity', 'technology readiness level', 'LLM patent analysis', 'human-AI collaboration'].map(t => `<button class="pill" data-action="ext-term" data-v="${t}">${t}</button>`).join('')}</div></div>`;
+  if (!ext.results) return `<div class="empty">${icon('globe')}<h4>搜尋學術資料庫</h4><p>輸入中文或英文關鍵字後按搜尋，結果可一鍵加入書庫。</p><div class="suggest" style="justify-content:center">${['ESG disclosure', 'generative AI adoption', 'AI agent', 'supply chain resilience', 'fintech'].map(t => `<button class="pill" data-action="ext-term" data-v="${t}">${t}</button>`).join('')}</div></div>`;
   if (!ext.results.length) return '<div class="empty"><h4>沒有結果</h4><p>換個關鍵字試試。</p></div>';
   return `<p class="result-info">OpenAlex 找到 ${(ext.total || ext.results.length).toLocaleString()} 篇，顯示前 ${ext.results.length} 篇</p><div class="list">${ext.results.map((a, i) => extItem(a, i)).join('')}</div>`;
 }
@@ -1818,7 +1831,7 @@ function pageProjects() {
   let h = `<div class="page-head"><div><div class="eyebrow">整理</div><h2>專案</h2></div><div class="hstack"><button class="btn" data-meet="open">${icon('video')}會議</button><button class="btn" data-action="pj-new">${icon('plus')}新增專案</button></div></div>
   <p class="muted" style="margin:-6px 0 18px">把為同一篇論文、報告或計畫找的參考文獻放在一起，用資料夾分類，一鍵輸出 APA 參考文獻。</p>
   <form class="pj-join" data-form="pj-join">${icon('user')}<div class="pj-join-t"><b>加入組員的專案</b><small>把組員傳給你的邀請連結貼上來，就能直接加入${AUTH.user ? '' : '（需要先登入）'}</small></div><input class="field" name="link" placeholder="貼上邀請連結，例如 https://judy7113.github.io/litspace/#/join/…" autocomplete="off"><button class="btn" type="submit">加入</button></form>`;
-  if (!allProj().length) return ['專案', h + `<div class="empty">${icon('folder')}<h4>還沒有專案</h4><p>例如建立「碩士論文第二章」「專利知識圖譜計畫」，再把書庫裡的文獻或電腦裡的 PDF 放進去。</p><p class="mt"><button class="btn" data-action="pj-new">${icon('plus')}建立第一個專案</button></p></div>`];
+  if (!allProj().length) return ['專案', h + `<div class="empty">${icon('folder')}<h4>還沒有專案</h4><p>例如建立「碩士論文第二章」「ESG 期末報告」，再把書庫裡的文獻或電腦裡的 PDF 放進去。</p><p class="mt"><button class="btn" data-action="pj-new">${icon('plus')}建立第一個專案</button></p></div>`];
   h += `<div class="pj-grid">${allProj().sort((a, b) => b.updated - a.updated).map(p => {
     const arts = projList(p.id, true); const nPdf = arts.filter(a => hasPdf(a.id)).length;
     return `<a class="pj-card" href="#/project/${esc(p.id)}"><div class="pj-covers">${arts.slice(0, 3).map(a => cover(a, 'sm', false)).join('') || `<span class="pj-ph">${icon('folder')}</span>`}</div>
@@ -2357,7 +2370,7 @@ function interestHtml() {
   <div class="int-group"><small>研究方向</small><div class="suggest">${INTERESTS.map(([zh]) => `<button class="pill ${has(zh) ? 'on' : ''}" data-action="int-kw" data-v="${esc(zh)}" aria-pressed="${has(zh)}">${esc(zh)}</button>`).join('')}</div></div>
   <div class="int-group"><small>自己的關鍵字（中英文都可以，中文會自動翻成英文去找論文）</small>
     ${custom.length ? `<div class="suggest">${custom.map(x => `<span class="pill on">${esc(x.zh)}${x.en && x.en !== x.zh ? ` <span class="muted-on">${esc(x.en)}</span>` : ''}<button data-action="int-del" data-v="${esc(x.zh)}" aria-label="移除 ${esc(x.zh)}">×</button></span>`).join('')}</div>` : ''}
-    <form class="hstack mt" data-form="int-add"><input class="field" name="kw" maxlength="40" placeholder="例如：專利知識圖譜、ESG 揭露、robo-advisor" style="flex:1"><button class="btn soft" type="submit">${icon('plus')}加入</button></form></div>`;
+    <form class="hstack mt" data-form="int-add"><input class="field" name="kw" maxlength="40" placeholder="例如：ESG 揭露、供應鏈韌性、robo-advisor" style="flex:1"><button class="btn soft" type="submit">${icon('plus')}加入</button></form></div>`;
 }
 function refreshInterest() { document.querySelectorAll('.int-box').forEach(b => { b.innerHTML = interestHtml(); }); hydrateIcons(); ui.live = null; }
 function interestSheet() {
