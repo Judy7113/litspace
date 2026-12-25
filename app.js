@@ -1783,7 +1783,6 @@ function pageAccount() {
     <div class="small muted" style="margin:18px 0 8px">頭像</div>
     <div class="av-pick big">${AVATARS.map((x, i) => `<button class="${m.avatar === i ? 'on' : ''}" data-action="pick-av" data-v="${i}" data-k="av-${i}" aria-pressed="${m.avatar === i}" title="${x[0]}">${avatar(i, 60)}<small>${x[0]}</small></button>`).join('')}</div></section>`;
   h += `<section class="section">${secHead('研究興趣', '影響「為你推薦」與每天找的新論文')}<div class="int-box">${interestHtml()}</div></section>`;
-  h += `<section class="section">${secHead('閱讀外觀', '閱讀器的主題顏色、字體與字的大小')}<div class="rdp-box">${rdpHtml()}</div></section>`;
   h += `<section class="section">${secHead('偏好設定', '')}<div class="opt-list">
     <button class="opt" data-action="theme">${icon('moon')}<div style="flex:1"><b>深色模式</b><small>目前：${document.documentElement.classList.contains('dark') ? '深色' : '淺色'}</small></div></button>
     <button class="opt" data-action="menu-lang">${icon('translate')}<div style="flex:1"><b>語言與翻譯</b><small>介面繁體中文・翻譯引擎：${S.tr === 'builtin' ? '瀏覽器內建' : 'Google'}</small></div></button>
