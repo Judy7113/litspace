@@ -24,7 +24,7 @@ function i18nRun(run) {
   return hit && hit >= cjk ? out : run;   // 翻不到一半以上多半是使用者自己打的字，保留原文
 }
 function i18nText(s) {
-  if (!s || !HAS_CJK.test(s) || I18N.outs.has(s)) return s;
+  if (!s || !I18N.dict || !HAS_CJK.test(s) || I18N.outs.has(s)) return s;
   let out = s.replace(RUN_RE, (m, off) => {
     let t = i18nRun(m); if (t === m || !SPACED) return t;
     const prev = s[off - 1], next = s[off + m.length];
@@ -110,6 +110,7 @@ const P = {
   unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.5-4L3 9.5M3 4v5.5h5.5M4 13a8 8 0 0 0 14.5 4l2.5-2.5M21 20v-5.5h-5.5"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -134,25 +135,61 @@ const JCOL = { ISR: '#1f4f86', MISQ: '#8e2c2c', JMIS: '#1d5c4c', JAIS: '#4b3f7a'
 const JPAL = ['#1e5797', '#386349', '#a03d28', '#604898', '#11696e', '#883553', '#36569a', '#8d5729', '#154f72'];
 const STATUS = { want: { name: '想讀', icon: 'bookmark' }, reading: { name: '閱讀中', icon: 'clock' }, done: { name: '已讀', icon: 'check' } };
 
-/* ================= 固定頭像（13 個角色） ================= */
-const AVATARS = [
-  ['小機器人', '#cfe0f5', '<line x1="32" y1="20" x2="32" y2="11" stroke="#5b7fb5" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="10" r="3.6" fill="#f0a35e"/><rect x="10" y="30" width="5" height="11" rx="2.5" fill="#5b7fb5"/><rect x="49" y="30" width="5" height="11" rx="2.5" fill="#5b7fb5"/><rect x="14" y="19" width="36" height="31" rx="9" fill="#5b7fb5"/><rect x="19" y="25" width="26" height="17" rx="6" fill="#eaf2fb"/><circle cx="26" cy="33.5" r="3" fill="#2d3e5c"/><circle cx="38" cy="33.5" r="3" fill="#2d3e5c"/><path d="M28 45h8" stroke="#eaf2fb" stroke-width="2.4" stroke-linecap="round"/>'],
-  ['星際助理', '#ddd5f2', '<line x1="32" y1="18" x2="32" y2="12" stroke="#7a68b5" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="11" r="3.2" fill="#f2b880"/><circle cx="32" cy="37" r="19" fill="#7a68b5"/><rect x="17" y="30" width="30" height="12" rx="6" fill="#2c2547"/><rect x="22" y="33.5" width="7" height="5" rx="2.5" fill="#9fe3d0"/><rect x="35" y="33.5" width="7" height="5" rx="2.5" fill="#9fe3d0"/>'],
-  ['貓頭鷹博士', '#f3dfbb', '<path d="M17 25 L20 13 L27 22 Z M47 25 L44 13 L37 22 Z" fill="#a9744a"/><ellipse cx="32" cy="38" rx="18" ry="18" fill="#a9744a"/><ellipse cx="32" cy="45" rx="10" ry="8" fill="#d9b48c"/><circle cx="25" cy="33" r="7" fill="#fff"/><circle cx="39" cy="33" r="7" fill="#fff"/><circle cx="25.5" cy="33.5" r="3.2" fill="#3a2a1c"/><circle cx="38.5" cy="33.5" r="3.2" fill="#3a2a1c"/><path d="M29.5 40 h5 l-2.5 4 z" fill="#e8963a"/><path d="M19 30 q6 -5 12 0 M33 30 q6 -5 12 0" stroke="#3a2a1c" stroke-width="1.6" fill="none"/>'],
-  ['橘貓', '#f5d3c8', '<path d="M16 32 L18 13 L29 23 Z M48 32 L46 13 L35 23 Z" fill="#e08a6a"/><path d="M19 28 L20 18 L26 24 Z M45 28 L44 18 L38 24 Z" fill="#f5c0ad"/><circle cx="32" cy="38" r="17" fill="#e08a6a"/><ellipse cx="26" cy="37" rx="2.3" ry="3.2" fill="#3b2620"/><ellipse cx="38" cy="37" rx="2.3" ry="3.2" fill="#3b2620"/><path d="M30.5 42 h3 l-1.5 1.8 z" fill="#7a3b2c"/><path d="M12 41 h9 M12 45 l9 -2 M52 41 h-9 M52 45 l-9 -2" stroke="#7a3b2c" stroke-width="1.1" stroke-linecap="round"/>'],
-  ['研究熊', '#ead9c7', '<circle cx="18.5" cy="23" r="6.5" fill="#8a6248"/><circle cx="45.5" cy="23" r="6.5" fill="#8a6248"/><circle cx="18.5" cy="23" r="3" fill="#c49a7c"/><circle cx="45.5" cy="23" r="3" fill="#c49a7c"/><circle cx="32" cy="37" r="18" fill="#8a6248"/><ellipse cx="32" cy="43.5" rx="8.5" ry="6.5" fill="#e9cdb0"/><ellipse cx="32" cy="40.5" rx="3.2" ry="2.2" fill="#3a2a20"/><circle cx="25" cy="34" r="2.4" fill="#2a1d16"/><circle cx="39" cy="34" r="2.4" fill="#2a1d16"/><rect x="19" y="29" width="11" height="9" rx="4.5" fill="none" stroke="#2a1d16" stroke-width="1.5"/><rect x="34" y="29" width="11" height="9" rx="4.5" fill="none" stroke="#2a1d16" stroke-width="1.5"/><path d="M30 33 h4" stroke="#2a1d16" stroke-width="1.5"/>'],
-  ['靈狐', '#f7dcc0', '<path d="M14 30 L17 10 L29 22 Z M50 30 L47 10 L35 22 Z" fill="#d9763a"/><path d="M18 25 L19 15 L25 21 Z M46 25 L45 15 L39 21 Z" fill="#3a2a22"/><path d="M13 27 Q32 19 51 27 Q48 45 32 53 Q16 45 13 27 Z" fill="#d9763a"/><path d="M19 37 Q26 40 32 53 Q38 40 45 37 Q40 46 32 53 Q24 46 19 37 Z" fill="#fbefe3"/><circle cx="25" cy="34" r="2.4" fill="#2d1e17"/><circle cx="39" cy="34" r="2.4" fill="#2d1e17"/><ellipse cx="32" cy="48" rx="2.6" ry="1.9" fill="#2d1e17"/>'],
-  ['白兔', '#d9ecdb', '<ellipse cx="25" cy="17" rx="5" ry="12" fill="#f6f3ee"/><ellipse cx="39" cy="17" rx="5" ry="12" fill="#f6f3ee"/><ellipse cx="25" cy="18" rx="2.2" ry="8" fill="#f0b9c0"/><ellipse cx="39" cy="18" rx="2.2" ry="8" fill="#f0b9c0"/><circle cx="32" cy="40" r="15.5" fill="#f6f3ee"/><circle cx="26.5" cy="38.5" r="2.3" fill="#3b3438"/><circle cx="37.5" cy="38.5" r="2.3" fill="#3b3438"/><path d="M30.6 43 h2.8 l-1.4 1.8 z" fill="#e0838f"/><circle cx="22.5" cy="44" r="2.6" fill="#f4c8cd"/><circle cx="41.5" cy="44" r="2.6" fill="#f4c8cd"/>'],
-  ['綠色小星人', '#d2ebe5', '<line x1="32" y1="20" x2="35" y2="11" stroke="#4fa38e" stroke-width="2.6" stroke-linecap="round"/><circle cx="35.5" cy="10" r="3.2" fill="#f2cc6b"/><path d="M14 40 Q14 20 32 20 Q50 20 50 40 Q50 52 32 52 Q14 52 14 40 Z" fill="#4fa38e"/><circle cx="32" cy="35" r="9" fill="#fff"/><circle cx="33.5" cy="35.5" r="4.2" fill="#22433b"/><circle cx="35" cy="34" r="1.4" fill="#fff"/><path d="M27 46 q5 3.5 10 0" stroke="#22433b" stroke-width="2" fill="none" stroke-linecap="round"/>'],
-  ['企鵝', '#d3dfec', '<circle cx="32" cy="36" r="19" fill="#2f3a4a"/><path d="M32 27 Q22 24 20.5 35 Q20 50 32 53 Q44 50 43.5 35 Q42 24 32 27 Z" fill="#fbfbfb"/><circle cx="27" cy="34" r="2.3" fill="#2f3a4a"/><circle cx="37" cy="34" r="2.3" fill="#2f3a4a"/><path d="M28.5 39 h7 l-3.5 4 z" fill="#ec9c3f"/><circle cx="23.5" cy="41" r="2.3" fill="#f6c1c1"/><circle cx="40.5" cy="41" r="2.3" fill="#f6c1c1"/>'],
-  ['音樂機器人', '#f4e4b0', '<path d="M14 36 Q14 14 32 14 Q50 14 50 36" stroke="#2f3a4a" stroke-width="3.5" fill="none"/><rect x="18" y="22" width="28" height="28" rx="10" fill="#4c8c7a"/><rect x="10" y="30" width="8" height="14" rx="4" fill="#2f3a4a"/><rect x="46" y="30" width="8" height="14" rx="4" fill="#2f3a4a"/><path d="M24 35 q3 -4 6 0 M34 35 q3 -4 6 0" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M28 42 q4 3 8 0" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>'],
-  ['熊貓', '#e3e6eb', '<circle cx="18" cy="23" r="6.5" fill="#2b2b30"/><circle cx="46" cy="23" r="6.5" fill="#2b2b30"/><circle cx="32" cy="37" r="18" fill="#fdfdfd"/><ellipse cx="25" cy="35" rx="4.6" ry="6" transform="rotate(25 25 35)" fill="#2b2b30"/><ellipse cx="39" cy="35" rx="4.6" ry="6" transform="rotate(-25 39 35)" fill="#2b2b30"/><circle cx="25.5" cy="34.5" r="1.7" fill="#fff"/><circle cx="38.5" cy="34.5" r="1.7" fill="#fff"/><ellipse cx="32" cy="42.5" rx="3" ry="2" fill="#2b2b30"/><path d="M29 46 q3 2 6 0" stroke="#2b2b30" stroke-width="1.6" fill="none" stroke-linecap="round"/>'],
-  ['雲朵精靈', '#f3d3de', '<path d="M17 52 V33 a15 15 0 0 1 30 0 V52 l-5 -4 -5 4 -5 -4 -5 4 -5 -4 z" fill="#fff"/><ellipse cx="26" cy="34" rx="2.4" ry="3.2" fill="#5a3a4a"/><ellipse cx="38" cy="34" rx="2.4" ry="3.2" fill="#5a3a4a"/><circle cx="22" cy="40" r="2.6" fill="#f4b3c6"/><circle cx="42" cy="40" r="2.6" fill="#f4b3c6"/><path d="M29.5 40 q2.5 2.5 5 0" stroke="#5a3a4a" stroke-width="1.8" fill="none" stroke-linecap="round"/>'],
-  ['小老虎', '#f9e3c4', '<circle cx="17" cy="21" r="7" fill="#e8873a"/><circle cx="47" cy="21" r="7" fill="#e8873a"/><circle cx="17" cy="21" r="3.4" fill="#fbe9d6"/><circle cx="47" cy="21" r="3.4" fill="#fbe9d6"/><ellipse cx="32" cy="37" rx="19" ry="17.5" fill="#e8873a"/><path d="M27 21.5 l2.5 6 M32 20 v7 M37 21.5 l-2.5 6" stroke="#4a2c1c" stroke-width="2.2" stroke-linecap="round"/><path d="M13.5 33 h5.5 M13.8 38.5 h4.5 M50.5 33 h-5.5 M50.2 38.5 h-4.5" stroke="#4a2c1c" stroke-width="2" stroke-linecap="round"/><path d="M21 43 Q21 36 32 38 Q43 36 43 43 Q43 52 32 52 Q21 52 21 43 Z" fill="#fff8ef"/><circle cx="25" cy="33" r="2.6" fill="#2b1c14"/><circle cx="39" cy="33" r="2.6" fill="#2b1c14"/><circle cx="25.8" cy="32.2" r=".8" fill="#fff"/><circle cx="39.8" cy="32.2" r=".8" fill="#fff"/><path d="M29.3 41 h5.4 l-2.7 3 z" fill="#e0727f"/><path d="M32 44 v2 M28.5 47 q3.5 2.5 7 0" stroke="#4a2c1c" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="22.5" cy="41.5" r="2.2" fill="#f6b8a4" opacity=".8"/><circle cx="41.5" cy="41.5" r="2.2" fill="#f6b8a4" opacity=".8"/>'],
-];
+/* ================= 頭像：16 個角色＋底色＋配件 =================
+ * 存成一個整數，書庫、共用專案、會議都沿用同一個欄位：
+ * 0–15 是角色（舊帳號的 0–12 直接對應同一個角色），1000 以上是「角色＋底色＋配件」的組合。 */
+const AVATARS = ['小機器人', '星際助理', '貓頭鷹博士', '橘貓', '研究熊', '靈狐', '白兔', '綠色小星人', '企鵝', '音樂機器人', '熊貓', '雲朵精靈', '小老虎', '雪豹', '小藍鯨', '水豚'];
+const AV_BG = [['紫藤', '#e3dcff'], ['晴空', '#d6e8ff'], ['薄荷', '#cdf3ea'], ['奶油黃', '#ffefb0'], ['櫻花', '#ffdde6'], ['霧灰', '#e6eaf1'], ['白瓷', '#ffffff']];
+const AV_SKY = [1, 0, 3, 3, 5, 4, 4, 2, 1, 2, 2, 4, 3, 0, 1, 2];
+// 每個角色的 [寬, 高, 眼睛高度比例, 眼鏡寬度比例]；配件的高寬比
+const AV_BOX = [[173, 163, .656, .295], [175, 150, .647, .326], [175, 140, .586, .36], [166, 151, .57, .367], [173, 155, .632, .376], [183, 167, .605, .344], [158, 174, .684, .38], [172, 165, .624, .366], [166, 151, .636, .373], [185, 142, .613, .308], [174, 139, .597, .345], [186, 148, .649, .317], [172, 155, .561, .366], [180, 145, .566, .361], [183, 156, .66, .372], [178, 161, .559, .382]];
+const AV_PARTS = [['學士帽', 'top', .784], ['貝雷帽', 'top', .679], ['皇冠', 'top', .73], ['圓框眼鏡', 'spec', .503], ['太陽眼鏡', 'spec', .414], ['星星髮夾', 'pin', .742], ['藍領結', 'tie', .613], ['小雛菊', 'pin', 1.069]];
+const AV_NONE = { top: -1, spec: -1, pin: -1, tie: -1 };
+const avSrc = k => 'artwork/av/' + k + '.webp';
+function avDec(n) {
+  n = Math.floor(+n) || 0;
+  if (n < 1000 || n >= 9064) { const role = ((n % 16) + 16) % 16; return { role, color: AV_SKY[role], ...AV_NONE }; }
+  n -= 1000; const take = m => { const v = n % m; n = Math.floor(n / m); return v; };
+  return { role: take(16), color: take(7), top: take(4) - 1, spec: [-1, 3, 4][take(3)], pin: [-1, 5, 7][take(3)], tie: take(2) ? 6 : -1 };
+}
+function avEnc(o) {
+  if (o.color === AV_SKY[o.role] && o.top < 0 && o.spec < 0 && o.pin < 0 && o.tie < 0) return o.role;
+  return 1000 + o.role + 16 * (o.color + 7 * (o.top + 1 + 4 * ([-1, 3, 4].indexOf(o.spec) + 3 * ([-1, 5, 7].indexOf(o.pin) + 3 * (o.tie < 0 ? 0 : 1)))));
+}
+function avArt(o) {
+  const put = (k, x, y, w, ratio, deg = 0) => { const h = w * ratio; return `<image href="${avSrc(k)}" x="${(x - w / 2).toFixed(1)}" y="${(y - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"${deg ? ` transform="rotate(${deg.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"` : ''}/>`; };
+  const part = (i, x, y, w, deg) => put('a' + i, x, y, w, AV_PARTS[i][2], deg);
+  const [bw, bh, eye, spec] = AV_BOX[o.role]; const cap = o.top >= 0, tie = o.tie >= 0;
+  const sc = Math.min(387 / bw, (cap ? 332 : 386) / bh, (cap && tie ? 344 : 380) / bw), w = bw * sc, h = bh * sc;
+  const upper = 250 - h / 2 + (cap ? 34 : 2) - (tie ? 18 : 0);
+  let s = `<rect width="500" height="500" fill="${AV_BG[o.color][1]}"/>` + put('r' + o.role, 250, upper + h / 2, w, bh / bw);
+  if (cap) s += part(o.top, o.top === 1 ? 237 : 250, Math.max([117, 99, 83][o.top], upper + [7, 10, 0][o.top] + ([0, 6, 7, 14, 15].includes(o.role) ? h * .12 : 0)), [258, 256, 178][o.top], o.top === 1 ? -5.2 : 1.4);
+  if (o.spec >= 0) s += part(o.spec, 250, upper + h * eye, Math.min(359, w * spec * (o.spec === 3 ? 1.99 : 2.09)) * (o.role === 2 || o.role === 4 ? 1.1 : 1));
+  if (o.pin >= 0) s += part(o.pin, 250 + w * (o.top === 0 ? -.32 : .32), upper + h * (cap ? .235 : .175), o.pin === 7 ? 91 : 112, o.top === 0 ? -12 : 12);
+  if (tie) s += part(6, 250, Math.min(432, upper + h - 2), 136, 2.3);
+  return s;
+}
 function avatar(n, size = 36, label) {
-  const L = AVATARS.length; const a = AVATARS[((+n % L) + L) % L];
-  return `<span class="av" style="width:${size}px;height:${size}px" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="${a[1]}"/>${a[2]}</svg></span>`;
+  return `<span class="av" style="width:${size}px;height:${size}px" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}><svg viewBox="0 0 500 500">${avArt(typeof n === 'object' && n ? n : avDec(n))}</svg></span>`;
+}
+/* 編輯頭像：先預覽，按「套用」才存 */
+function avSheet() {
+  ui.av = avDec(me().avatar);
+  openSheet('<h3>編輯頭像</h3><p class="lead">選一個角色，再搭配底色和配件。專案成員和會議裡也會看到。</p><div id="avEd" class="av-ed"></div>');
+  avDraw();
+}
+function avDraw(focus) {
+  const o = ui.av, box = $('#avEd'); if (!box) return;
+  const top = box.closest('.sheet').scrollTop;
+  const cell = (k, v, on, name, pic) => `<button type="button" class="${on ? 'on' : ''}" data-action="av-set" data-k2="${k}" data-v="${v}" aria-pressed="${on}">${pic}<small>${name}</small></button>`;
+  box.innerHTML = `<div class="av-now">${avatar(o, 132, AVATARS[o.role])}
+      <div class="av-side"><b>${AVATARS[o.role]}</b><div class="av-bg" role="group" aria-label="底色">${AV_BG.map(([n, c], i) => `<button type="button" class="${o.color === i ? 'on' : ''}" style="background:${c}" data-action="av-set" data-k2="color" data-v="${i}" aria-pressed="${o.color === i}" aria-label="${n}" title="${n}"></button>`).join('')}</div>
+      <button type="button" class="btn soft" data-action="av-rand">${icon('wand')}隨機搭配</button></div></div>
+    <h4>角色</h4><div class="av-grid">${AVATARS.map((n, i) => cell('role', i, o.role === i, n, avatar(i, 56))).join('')}</div>
+    <h4>配件<small>再按一次就取下</small></h4><div class="av-grid parts">${AV_PARTS.map(([n, slot], i) => cell('part', i, o[slot] === i, n, `<img src="${avSrc('a' + i)}" alt="">`)).join('')}</div>
+    <div class="sheet-actions av-act"><button type="button" class="btn plain" data-action="av-clear" ${o.top + o.spec + o.pin + o.tie === -4 ? 'disabled' : ''}>卸下全部配件</button><button type="button" class="btn soft" data-action="close-sheet">取消</button><button type="button" class="btn" data-action="av-save">套用</button></div>`;
+  hydrateIcons(); box.closest('.sheet').scrollTop = top;
+  if (focus) { const el = box.querySelector(focus); el && el.focus({ preventScroll: true }); }
 }
 
 /* ================= 狀態 ================= */
@@ -797,7 +834,16 @@ const me = () => AUTH.user ? { name: (AUTH.profile && AUTH.profile.name) || AUTH
   : { name: S.profile.name || '訪客', avatar: S.profile.avatar || 0, guest: true };
 /* 訪客統計（Google Analytics）：只記錄看了哪一類頁面，不送 Email、筆記或邀請連結；可在隱私權設定關閉 */
 const STATS = { an: null, mod: null };
-const statsOff = () => localStorage.getItem('ls-noga') === '1' || navigator.doNotTrack === '1';
+const noTrack = () => navigator.doNotTrack === '1';
+const ckChoice = () => localStorage.getItem('ls-ck') || (localStorage.getItem('ls-noga') === '1' ? 'min' : 'all');   // all＝開啟匿名統計，min＝已在設定關閉
+const statsOff = () => ckChoice() !== 'all' || noTrack();
+function setCk(v) {
+  localStorage.setItem('ls-ck', v); localStorage.removeItem('ls-noga');
+  const id = window.LS_FIREBASE && window.LS_FIREBASE.measurementId;
+  if (id) window['ga-disable-' + id] = statsOff();
+  if (statsOff()) document.cookie.split(';').map(c => c.split('=')[0].trim()).filter(n => /^_ga/.test(n)).forEach(n => ['', location.hostname, '.' + location.hostname].forEach(d => { document.cookie = n + '=; Max-Age=0; path=/' + (d ? '; domain=' + d : ''); }));
+  else if (!STATS.an && STATS.boot) STATS.boot();
+}
 async function initStats(fa, base) {
   if (!window.LS_FIREBASE.measurementId || statsOff()) return;
   try {
@@ -819,13 +865,14 @@ async function initAuth() {
     const mock = location.hostname === 'localhost' && localStorage.getItem('ls-mockfb') ? await import('./tools/mockfb.js') : null; // 只有本機測試用
     const [app, A, F] = mock ? [mock.app, mock.A, mock.F] : await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
     const fa = app.initializeApp(window.LS_FIREBASE);
-    if (!mock) initStats(fa, base);
+    if (!mock) { STATS.boot = () => initStats(fa, base); STATS.boot(); }
     AUTH.fb = { auth: A.getAuth(fa), db: F.getFirestore(fa), A, F };
     A.getRedirectResult(AUTH.fb.auth).catch(e => toast(authMsg(e)));
     A.onAuthStateChanged(AUTH.fb.auth, async u => {
       AUTH.user = u; AUTH.ready = true;
       if (u) { try { await pullCloud(); } catch (e) { console.error(e); toast('雲端同步失敗：' + authMsg(e)); } teamAfterLogin(); }
       else { AUTH.profile = null; loadState(GUEST); teamListen(); }
+      RP.uid = null; RP.mine = null; ADM.reports = ADM.errors = null; checkAdmin();
       await setVault(S.vk); if (isOpen()) localStorage.setItem('ls-home', 'today'); else localStorage.removeItem('ls-home');
       rebuildIndex(); applyTheme(); render(); tryUnlock();
     });
@@ -896,7 +943,7 @@ function authSheet(mode = 'login') {
     <div class="or"><span>或使用 Email</span></div>
     <form class="form-grid" data-form="${mode}">
       ${reg ? `<label>名稱<input class="field" name="name" required maxlength="40" autocomplete="nickname" placeholder="想被怎麼稱呼"></label>
-      <div><div class="small muted" style="margin-bottom:6px">選一個頭像</div><div class="av-pick">${AVATARS.map((x, i) => `<button type="button" class="${ui.pickAv === i ? 'on' : ''}" data-action="pick-av-reg" data-v="${i}" aria-label="${x[0]}" title="${x[0]}">${avatar(i, 40)}</button>`).join('')}</div></div>` : ''}
+      <div><div class="small muted" style="margin-bottom:6px">選一個頭像</div><div class="av-pick">${AVATARS.map((x, i) => `<button type="button" class="${ui.pickAv === i ? 'on' : ''}" data-action="pick-av-reg" data-v="${i}" aria-label="${x}" title="${x}">${avatar(i, 40)}</button>`).join('')}</div></div>` : ''}
       <label>Email<input class="field" name="email" type="email" required autocomplete="email"></label>
       <label>密碼<input class="field" name="password" type="password" required minlength="6" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="${reg ? '至少 6 個字元' : ''}"></label>
       <p class="auth-err" id="authErr" role="alert"></p>
@@ -1008,9 +1055,12 @@ function render() {
     else if (r === 'compare') { [title, html] = pageCompare(); back = true; }
     else if (r === 'account') [title, html] = pageAccount();
     else if (r === 'help') [title, html] = pageHelp();
+    else if (r === 'version') [title, html] = pageVersion();
+    else if (r === 'report') [title, html] = pageReport();
+    else if (r === 'admin') [title, html] = pageAdmin();
     else if (r === 'join') [title, html] = pageJoin(decodeURIComponent(parts[1] || ''), decodeURIComponent(parts[2] || ''));
     else if (r === 'foryou') [title, html] = pageForYou();
-    else if (r === 'article') { [title, html] = pageArticle(decodeURIComponent(parts[1] || '')); back = true; }
+    else if (r === 'article') { const aid = decodeURIComponent(parts[1] || ''); [title, html] = pageArticle(aid); back = true; }
     else [title, html] = ['找不到頁面', `<div class="empty">${icon('info')}<h4>找不到這個頁面</h4><p><a href="#/today">回到今日</a></p></div>`];
   } catch (err) { console.error(err); title = '發生錯誤'; html = `<div class="empty">${icon('info')}<h4>頁面載入失敗</h4><p>${esc(err.message)}</p></div>`; }
   view.innerHTML = html;
@@ -1843,8 +1893,7 @@ function pageAccount() {
   if (!AUTH.enabled) h += `<p class="notice mt">${icon('info')}<span>${AUTH.err ? esc(AUTH.err) + '。' : ''}登入功能尚未開啟。網站管理者在 <b>firebase-config.js</b> 填入 Firebase 設定後，就能用 Google 或 Email 註冊登入（步驟見 README）。現在可以先在下方設定名稱和頭像。</span></p>`;
   h += `<section class="section">${secHead('個人資料', m.guest ? '存在這台電腦' : '會同步到你的帳號')}
     <form class="hstack" data-form="profile" style="max-width:520px"><input class="field" name="name" maxlength="40" value="${esc(m.guest ? S.profile.name : m.name)}" placeholder="你的名稱" style="flex:1" data-k="pname"><button class="btn" type="submit">儲存名稱</button></form>
-    <div class="small muted" style="margin:18px 0 8px">頭像</div>
-    <div class="av-pick big">${AVATARS.map((x, i) => `<button class="${m.avatar === i ? 'on' : ''}" data-action="pick-av" data-v="${i}" data-k="av-${i}" aria-pressed="${m.avatar === i}" title="${x[0]}">${avatar(i, 60)}<small>${x[0]}</small></button>`).join('')}</div></section>`;
+    <div class="av-row">${avatar(m.avatar, 64)}<div><b>頭像</b><small>16 個角色，可以換底色、戴帽子和眼鏡</small></div><button class="btn soft" data-action="av-edit" data-k="av-edit">${icon('edit')}編輯頭像</button></div></section>`;
   h += `<section class="section">${secHead('研究興趣', '影響「為你推薦」與每天找的新論文')}<div class="int-box">${interestHtml()}</div></section>`;
   h += `<section class="section">${secHead('偏好設定', '')}<div class="opt-list">
     <button class="opt" data-action="theme">${icon('moon')}<div style="flex:1"><b>深色模式</b><small>目前：${document.documentElement.classList.contains('dark') ? '深色' : '淺色'}</small></div></button>
@@ -2233,18 +2282,31 @@ function meetingSheet(pid, days='7') {
 }
 
 const TB_DEF = () => ({ cols: [{ k: 'c1', n: '研究目的' }, { k: 'c2', n: '研究方法' }, { k: 'c3', n: '主要發現' }], cells: {}, off: {}, updated: Date.now() });
-function tblOf(pid) { S.tbl ||= {}; if (!S.tbl[pid] || !S.tbl[pid].cols) S.tbl[pid] = TB_DEF(); return S.tbl[pid]; }
-const tbTouch = tb => { tb.updated = Date.now(); saveState(); };
+function tblOf(pid) { S.tbl ||= {}; if (!S.tbl[pid] || !S.tbl[pid].cols) S.tbl[pid] = TB_DEF(); const tb = S.tbl[pid]; return tb; }
+const tbTouch = tb => { tb.updated = Date.now(); saveState(); tbStat(Object.keys(S.tbl).find(p => S.tbl[p] === tb)); };
+const TBV = Object.assign({ view: innerWidth < 735 ? 'card' : 'table', sort: 'apa', w: 'm' }, (() => { try { return JSON.parse(localStorage.getItem('ls-tbv')) || {}; } catch { return {}; } })());
+const tbvSet = (k, v) => { TBV[k] = v; localStorage.setItem('ls-tbv', JSON.stringify(TBV)); };
+// 原句和頁碼用不同底色標出來；只換外觀，文字本身不變
+const tbCellHtml = v => esc(v).replace(/“[^”]+”/g, m => `<span class="tb-q">${m}</span>`).replace(/[（(]p\. ?\d+[)）]/g, m => `<span class="tb-p">${m}</span>`);
+function tbStat(pid) {
+  const el = $('#tbStat'); if (!el || el.dataset.v !== pid) return; const tb = S.tbl[pid], rows = tbRows(pid), total = rows.length * tb.cols.length, n = rows.reduce((m, a) => m + tb.cols.filter(c => tbCell(tb, a.id, c.k)).length, 0);
+  el.innerHTML = `<span class="tb-ring" style="--p:${total ? n / total * 100 : 0}"></span><span><b>${n} / ${total}</b> <small>格已填</small></span>`;
+  rows.forEach(a => { const x = document.querySelector(`[data-tbp="${CSS.escape(a.id)}"]`); if (x) { const f = tb.cols.filter(c => tbCell(tb, a.id, c.k)).length; x.classList.toggle('full', f === tb.cols.length); x.style.setProperty('--p', f / tb.cols.length * 100); x.title = f + ' / ' + tb.cols.length; } });
+}
+function tbFilter() { const q = (ui.tbQ2 || '').trim().toLowerCase(); let n = 0; document.querySelectorAll('[data-tbr]').forEach(r => { const hit = !q || r.innerText.toLowerCase().includes(q); r.hidden = !hit; if (hit) n++; }); const e = $('#tbNone'); if (e) e.hidden = n > 0; }
+document.addEventListener('input', e => { if (e.target.id === 'tbQ2') { ui.tbQ2 = e.target.value; tbFilter(); } });
+document.addEventListener('paste', e => { const c = e.target.closest && e.target.closest('[data-tb]'); if (!c) return; e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
 const tbRows = pid => { const tb = tblOf(pid); return apaSort(projList(pid, true)).filter(a => !tb.off[a.id]); };
 const tbCell = (tb, aid, k) => ((tb.cells[aid] || {})[k]) || '';
 function tbAppend(pid, aid, k, text) { const tb = tblOf(pid); (tb.changed ||= {})[aid]=Date.now(); const c = (tb.cells[aid] ||= {}); c[k] = c[k] ? c[k].replace(/\s+$/, '') + '\n' + text : text; tbTouch(tb); }
 function pageTable(pid) {
   const p = projById(pid); if (!p) return pageProject(pid);
   const tb = tblOf(pid); const all = apaSort(projList(pid, true)); const rows = all.filter(a => !tb.off[a.id]); const pidE = esc(pid);
+  if (TBV.sort === 'new') rows.sort((a, b) => (b.y || 0) - (a.y || 0)); else if (TBV.sort === 'todo') { const f = a => tb.cols.filter(c => tbCell(tb, a.id, c.k)).length; rows.sort((a, b) => f(a) - f(b)); }
+  tb.cols.forEach(c => { if (c.h == null) { const used = tb.cols.map(x => x.h); c.h = [0, 1, 2, 3, 4, 5].find(n => !used.includes(n)) ?? tb.cols.indexOf(c) % 6; } });
   let h = `<div class="page-head"><div><div class="eyebrow"><a href="#/project/${pidE}">${esc(p.name)}</a>・寫作工具</div><h2>文獻整理表</h2></div>
-    <div class="hstack"><button class="btn" data-action="brief" data-v="${pidE}">${icon('note')}會議整理稿</button><button class="btn soft" data-action="tb-addcol" data-v="${pidE}">${icon('plus')}新增欄位</button><button class="btn soft" data-action="tb-copy" data-v="${pidE}">${icon('copy')}複製表格（貼到 Word）</button><button class="btn soft" data-action="tb-xls" data-v="${pidE}">${icon('download')}下載 Excel</button></div></div>
-    ${window.LitMeet?.projectButtons(pid) || ''}
-    <p class="lead-sm">欄位名稱自己訂（例如理論基礎、自變數、研究場域），按欄位名稱可以改名、移動或刪除。格子直接點進去打字；按格子右上角的 <b>＋</b> 可以從這篇畫過的重點和引用句子挑一句放進來，也可以在閱讀器框選句子按「整理表」。</p>`;
+    <div class="hstack"><button class="btn soft" data-action="tb-export" data-v="${pidE}">${icon('download')}匯出</button><button class="btn" data-action="tb-addcol" data-v="${pidE}">${icon('plus')}新增欄位</button></div></div>
+    ${window.LitMeet?.projectButtons(pid) || ''}`;
   if (!all.length) return [p.name, h + `<div class="empty">${icon('folder')}<h4>專案還沒有文獻</h4><p><a href="#/project/${pidE}">回專案加入文獻</a></p></div>`];
   h += `<details class="pick" ${ui.pickOpen ? 'open' : ''}><summary>${icon('check')}<b>表格裡的文獻</b><span class="muted">${rows.length} / ${all.length} 篇</span><span class="spacer"></span><span class="pick-edit">修改</span></summary>
     <div class="pick-bar"><button class="btn plain" data-action="tb-pick" data-v="${pidE}" data-k2="all">全選</button><button class="btn plain" data-action="tb-pick" data-v="${pidE}" data-k2="none">全部取消</button>
@@ -2252,9 +2314,24 @@ function pageTable(pid) {
     <div class="pick-list">${all.map(a => `<label class="pick-row"><input type="checkbox" data-input="tb-pick" data-v="${pidE}" data-id="${esc(a.id)}" ${tb.off[a.id] ? '' : 'checked'}><span><b>${esc(zhAuthor(a))}（${esc(a.y || 'n.d.')}）</b>${esc(mainTitle(a))}</span></label>`).join('')}</div></details>`;
   if (!rows.length) return [p.name, h + '<div class="empty"><h4>表格裡沒有文獻</h4><p>在上方勾選要放進表格的文獻。</p></div>'];
   if (!tb.cols.length) return [p.name, h + `<div class="empty">${icon('grid')}<h4>還沒有欄位</h4><p>按「新增欄位」，例如「研究問題」「理論基礎」「研究方法」。</p></div>`];
-  h += `<div class="mx-wrap"><table class="mx"><thead><tr><th class="mx-who">文獻</th>${tb.cols.map(c => `<th><button class="tb-colbtn" data-action="tb-col" data-v="${pidE}" data-k2="${esc(c.k)}">${esc(c.n)}<span>⋯</span></button></th>`).join('')}</tr></thead><tbody>${rows.map(a => `<tr><td class="mx-who">${a.review?recordBadge(a):''}<b>${esc(zhAuthor(a))}（${esc(a.y || 'n.d.')}）</b><small><a href="#/article/${esc(a.id)}">${esc(mainTitle(a))}</a></small>${hasPdf(a.id) ? `<a class="act" href="#/read/${esc(a.id)}">${icon('read')}閱讀</a>` : ''}</td>${tb.cols.map(c => `<td><div class="tb-cell"><div class="mx-c" contenteditable="true" data-tb="${pidE}" data-id="${esc(a.id)}" data-k2="${esc(c.k)}">${esc(tbCell(tb, a.id, c.k))}</div><button class="tb-fill" data-action="tb-fill" data-v="${pidE}" data-id="${esc(a.id)}" data-k2="${esc(c.k)}" aria-label="從重點或引用句子挑選">＋</button></div></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="notice mt">${icon('info')}<span>整理表存在你的帳號${isTeam(p) ? '（共用專案的整理表目前只有自己看得到，組員各有一份）' : ''}，會跟著登入同步。</span></p>`;
+  const seg = (k, L, name) => `<div class="seg" role="group" aria-label="${name}">${L.map(([v, n]) => `<button class="${TBV[k] === v ? 'on' : ''}" aria-pressed="${TBV[k] === v}" data-action="tb-view" data-k2="${k}" data-v="${v}" data-k="tbv-${k}${v}">${n}</button>`).join('')}</div>`;
+  h += `<div class="tb-bar"><div id="tbStat" data-v="${pidE}"></div><label class="tb-find">${icon('search')}<input id="tbQ2" type="search" data-k="tbQ2" value="${esc(ui.tbQ2 || '')}" placeholder="在表格裡找" aria-label="在表格裡找"></label><span class="spacer"></span>
+    <select class="field tb-sort" data-input="tb-sort" aria-label="排序">${[['apa', '依作者排序'], ['new', '年份新到舊'], ['todo', '沒填完的在前']].map(([v, n]) => `<option value="${v}" ${TBV.sort === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    ${TBV.view === 'table' ? seg('w', [['s', '窄'], ['m', '中'], ['l', '寬']], '欄位寬度') : ''}${seg('view', [['table', '表格'], ['card', '卡片']], '顯示方式')}</div>`;
+  const cell = (a, c) => `<div class="tb-cell"><div class="mx-c" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(c.n)}" data-tb="${pidE}" data-id="${esc(a.id)}" data-k2="${esc(c.k)}">${tbCellHtml(tbCell(tb, a.id, c.k))}</div><button class="tb-fill" data-action="tb-fill" data-v="${pidE}" data-id="${esc(a.id)}" data-k2="${esc(c.k)}" aria-label="從重點或引用句子挑選" title="從重點或引用句子挑選">${icon('quote')}</button></div>`;
+  const who = a => `${a.review ? recordBadge(a) : ''}<div class="tb-who"><span class="tb-ring sm" data-tbp="${esc(a.id)}"></span><b>${esc(zhAuthor(a))}（${esc(a.y || 'n.d.')}）</b></div><a class="tb-title" href="#/article/${esc(a.id)}">${esc(mainTitle(a))}</a><small class="tb-j"><span class="jn" translate="no">${esc(a.j)}</span></small>${hasPdf(a.id) ? `<a class="act" href="#/read/${esc(a.id)}">${icon('read')}閱讀</a>` : ''}`;
+  const colBtn = c => `<button class="tb-colbtn" data-action="tb-col" data-v="${pidE}" data-k2="${esc(c.k)}" title="改名、移動或刪除"><i class="tb-h${c.h}"></i><b class="tb-cn"${/^(研究目的|研究方法|主要發現|研究限制)$/.test(c.n) ? "" : " data-noi18n"}>${esc(c.n)}</b><span>⋯</span></button>`;
+  h += TBV.view === 'card'
+    ? `<div class="tb-cards">${rows.map(a => `<article class="tb-card" data-tbr><header>${who(a)}</header>${tb.cols.map(c => `<section>${colBtn(c)}${cell(a, c)}</section>`).join('')}</article>`).join('')}</div>`
+    : `<div class="mx-wrap tb-wrap"><table class="mx tb-t w-${TBV.w}"><thead><tr><th class="mx-who">文獻</th>${tb.cols.map(c => `<th class="tb-th tb-b${c.h}">${colBtn(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(a => `<tr data-tbr><td class="mx-who">${who(a)}</td>${tb.cols.map(c => `<td>${cell(a, c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  h += `<p class="muted" id="tbNone" hidden>表格裡找不到這個字。</p>
+  <p class="notice mt">${icon('info')}<span>點格子就能打字。按格子右上角的引號，可以放進這篇畫過的重點和引用句子。整理表存在你的帳號${isTeam(p) ? '（共用專案的整理表目前只有自己看得到，組員各有一份）' : ''}，會跟著登入同步。</span></p>`;
+  setTimeout(() => { tbStat(pid); if (ui.tbQ2) tbFilter(); }, 0);
   return [p.name, h];
+}
+function tbExportSheet(pid) {
+  const o = (act, ic, n, d) => `<button class="opt" data-action="${act}" data-v="${esc(pid)}">${icon(ic)}<div><b>${n}</b><small style="display:block">${d}</small></div></button>`;
+  openSheet(`<h3>匯出整理表</h3><p class="lead">目前表格裡的文獻都會放進去。</p><div class="opt-list">${o('tb-copy', 'copy', '複製表格', '可以直接貼到文書軟體，會保留格線')}${o('tb-xls', 'download', '下載 Excel', '存成檔案，方便繼續整理')}${o('brief', 'note', '會議整理稿', '挑一段時間的筆記，整理成開會要用的文字')}</div>`);
 }
 function tbColSheet(pid, k) {
   const tb = tblOf(pid); const i = tb.cols.findIndex(c => c.k === k); const c = tb.cols[i];
@@ -2302,7 +2379,7 @@ function tbTable(pid, forXls) {
 document.addEventListener('focusout', ev => {
   const c = ev.target.closest && ev.target.closest('[data-tb]'); if (!c) return;
   const tb = tblOf(c.dataset.tb); const v = c.innerText.replace(/\n{3,}/g, '\n\n').trim(); const cell = (tb.cells[c.dataset.id] ||= {});
-  if ((cell[c.dataset.k2] || '') === v) return; if (v) cell[c.dataset.k2] = v; else delete cell[c.dataset.k2]; (tb.changed ||= {})[c.dataset.id]=Date.now(); tbTouch(tb);
+  if ((cell[c.dataset.k2] || '') === v) return; if (v) cell[c.dataset.k2] = v; else delete cell[c.dataset.k2]; (tb.changed ||= {})[c.dataset.id]=Date.now(); tbTouch(tb); c.innerHTML = tbCellHtml(v);
 });
 
 /* ================= 匯入電腦裡的 PDF ================= */
@@ -2389,7 +2466,9 @@ function acctMenu(anchor) {
     ${row('rd-look', 'read', '閱讀外觀')}
     ${row('menu-lang', 'globe', '語言')}
     ${row('menu-help', 'help', '說明', '', '<span class="mp-chev">›</span>')}
-    <a role="menuitem" href="https://github.com/Judy7113/litspace/issues/new" target="_blank" rel="noopener">${icon('chat')}<span>傳送意見回饋</span></a>
+    ${row('menu-go', 'refresh', '版本更新', '#/version', UPD.next ? '<span class="mp-dot" aria-label="有新版本"></span>' : '')}
+    ${row('menu-go', 'chat', '回報問題', '#/report')}
+    ${AUTH.admin ? row('menu-go', 'chart', '管理後台', '#/admin') : ''}
     ${isStandalone() ? '' : `<hr>${row('menu-install', 'download', '取得 App（安裝到桌面或手機）')}`}
     <hr>${m.guest ? row('menu-login', 'user', AUTH.enabled ? '登入／註冊' : '登入（尚未開啟）') : row('menu-logout', 'logout', '登出')}`;
   document.body.appendChild(el);
@@ -2510,11 +2589,11 @@ function rdpHtml() {
 function rdLookSheet() { openSheet(`<h3>閱讀外觀</h3><p class="lead">套用在「中英對照」與「只看中文」。「護眼」用柔和綠底並降低原文頁面亮度；「夜間」會把原文頁面反白。</p><div class="rdp-box">${rdpHtml()}</div>`); }
 
 /* ================= 使用說明 ================= */
-function guideHtml() {
+function guideData() {
   const G = [
     ['開始使用', [
       ['登入與帳號', '左下角按頭像 →「登入／註冊」，可用 Google 或 Email。登入後收藏、筆記、重點、專案和偏好會同步到帳號，換電腦也看得到。不登入也能用，資料只存在這台電腦。'],
-      ['個人資料與頭像', '「設定」裡改名稱、選頭像（含小老虎等貼圖）。'],
+      ['個人資料與頭像', '「設定 → 個人資料」可以改名稱；按「編輯頭像」選角色、底色和配件，按「套用」才會存起來。'],
       ['研究興趣', '在首頁按「選擇研究興趣」，或在「設定 → 研究興趣」選網站分類、研究方向，或自己輸入關鍵字（中文會自動翻成英文）。會影響「為你推薦」與每天找的新論文。'],
     ]],
     ['找文獻', [
@@ -2526,7 +2605,6 @@ function guideHtml() {
       ['搜尋學術資料庫', '連到 OpenAlex（收錄超過兩億篇論文），可以直接輸入中文，系統先翻成英文再查（機器翻譯，請人工確認），按 Enter 搜尋。可以設定年份、期刊、研究方法、文獻類型、被引用次數，或只看免費全文。'],
       ['搜尋文獻：本站收錄／學術資料庫', '「搜尋文獻」上方可切換：「本站收錄」只找網站收錄的文獻，打字就即時篩選；「學術資料庫」連到 OpenAlex（收錄超過兩億篇論文），<b>可以直接輸入中文</b>，系統先翻成英文再查（機器翻譯，請人工確認），按 Enter 搜尋。可以設定年份範圍（例如 2020–2027）、限定期刊、研究方法（問卷、質性、實驗、個案、文獻回顧等，依標題與摘要關鍵字判斷）、文獻類型（期刊、研討會、回顧、學位論文等）、最少引用次數與只看免費全文。看到喜歡的按「收藏」收進書庫。在本站找不到時，結果下方也有「搜尋學術資料庫」按鈕。'],
       ['追蹤搜尋', '在站內搜尋按「儲存搜尋」。這台裝置的首頁會顯示新增篇數，打開後可以只看新增，再按「標記已查看」。'],
-      ['會議與螢幕分享', '首頁按「開會議」或到專案按「開會議」，會直接進入通話畫面；剛進去時麥克風和鏡頭都是關的，需要時再按下方按鈕開啟或分享螢幕。按右下「會議資訊」複製連結給組員，對方加入前會先問你。會議裡可以打字聊天、傳貼圖和表情。按右上「縮小」可以一邊開會一邊看文獻。分享螢幕請用電腦瀏覽器。'],
       ['整理表與會議稿', '從搜尋結果或比較頁建立新的個人專案，可選擇是否擷取摘要原句。打開專案裡的「會議整理稿」可複製或下載所選日期範圍的筆記。'],
       ['批次匯入', '「新增文獻」可一次貼入 30 個 DOI，或從 RIS、BibTeX 文件讀取 DOI。缺少 DOI 的文獻請另行新增。'],
       ['新增文獻', '已經知道是哪一篇：貼 DOI、出版社或 arXiv 連結自動補齊書目，或手動輸入；也可以匯入電腦裡的 PDF。'],
@@ -2546,7 +2624,7 @@ function guideHtml() {
       ['匯入電腦裡的 PDF', '書庫或專案頁按「匯入 PDF」，可一次拖很多檔案。有 DOI／arXiv 會自動補齊書目，沒有的標「書目待確認」。'],
       ['專案', '像 Zotero：建立專案、分資料夾（如文獻探討、研究方法），同一篇可放進多個專案，可在專案內移動資料夾。'],
       ['小組共用專案', '專案頁按「和組員共用」→ 轉成共用專案 → 複製邀請連結傳給組員。組員點連結、或在「我的專案」頁上方的「加入組員的專案」貼上連結，登入後就會加入。所有成員共享文獻、資料夾、引用的句子和 PDF（每份最多 15 MB），有人修改會即時更新；個人筆記與螢光筆重點不共享。只有拿到連結並登入的人才能看和改，建立者可以移除成員或重設連結。'],
-      ['文獻整理表（寫作工具）', '專案頁「寫作工具」→「文獻整理表」。欄位名稱自己訂（例如研究問題、理論基礎、自變數、研究場域），按欄位名稱可改名、左右移動或刪除；可勾選哪些文獻要放進表格。格子直接打字，或按格子的＋從這篇的重點、引用句子、筆記挑一句放進來；在閱讀器框選句子按「整理表」也能直接放進指定欄位（會附頁碼）。可複製到 Word 或下載 Excel。'],
+      ['文獻整理表（寫作工具）', '專案頁「寫作工具」→「文獻整理表」。欄位名稱自己訂（例如研究問題、理論基礎、自變數、研究場域），按欄位名稱可改名、左右移動或刪除；可勾選哪些文獻要放進表格。格子直接打字，或按格子右上角的引號，從這篇的重點、引用句子、筆記挑一句放進來；在閱讀器框選句子按「整理表」也能直接放進指定欄位（會附頁碼）。按「匯出」可以複製到 Word 或下載 Excel。'],
       ['APA 參考文獻', '專案頁最下方複製 APA 第 7 版參考文獻（貼到 Word 保留斜體與首行凸排），或下載 Word、RIS（Zotero／EndNote）、BibTeX。'],
       ['匯出與備份', '「匯出」把書目、筆記、重點存成 Markdown、CSV、BibTeX、RIS；「備份與還原」下載整個書庫的備份檔，沒登入時請定期備份。'],
     ]],
@@ -2560,21 +2638,206 @@ function guideHtml() {
       ['閱讀外觀與護眼', '「Aa」調整主題顏色（白、米白、復古、護眼、淡藍、夜間）、字體（明體、黑體、楷體）、字的大小與行距；「護眼」一鍵切換柔和綠底並調暗原文頁面。'],
       ['翻譯引擎', '「設定 → 語言」可選 Google 翻譯（較準，文字會送到 Google，忙碌時自動改用 MyMemory）或瀏覽器內建翻譯（不外傳）。中文為機器翻譯，請人工確認。'],
     ]],
+    ['開會', [
+      ['開會議與分享螢幕', '在「會議」頁、首頁或專案頁按「開會議」，會直接進入通話畫面。剛進去時麥克風和鏡頭都是關的，需要時再按下方按鈕開啟。分享螢幕請用電腦：按「分享螢幕」，選分頁或視窗，再確認。不開鏡頭也可以分享。'],
+      ['邀請組員加入會議', '開會後按右下「會議資訊」複製連結，傳給組員。對方按「加入」後，畫面會先問你要不要讓他進來。'],
+      ['開會時看文獻', '按會議右上「縮小」，就能回到書庫打開 PDF。按「展開」回到完整的會議畫面。'],
+      ['會議聊天紀錄', '聊天、貼圖和表情只在這次會議中顯示，離開後不會保留。重要的決定請先複製到專案或筆記。'],
+    ]],
+    ['遇到問題', [
+      ['按不了分享螢幕', '手機和部分瀏覽器不支援。請改用電腦版的 Chrome 或 Edge，並確認電腦有允許瀏覽器錄製螢幕。'],
+      ['換電腦後 PDF 不見了', 'PDF 只存在匯入時的那台裝置，不會跟著帳號同步。換電腦後，書庫、筆記和進度都在，PDF 要重新匯入。'],
+      ['看到的還是舊畫面', '到左下角選單的「版本更新」，按「檢查更新」。安裝在桌面的 App 也是這樣更新，不用重新安裝。'],
+      ['搜尋結果不準', '用中文搜尋時會先翻成英文，專有名詞可能翻錯。可以直接改成英文關鍵字，再用年份、期刊或研究方法縮小範圍。'],
+      ['找不到全文', '到文獻頁按「用學校圖書館開啟」，第一次要先選學校，再到學校的網站登入。能不能看到全文，要看學校有沒有訂閱。'],
+      ['回報問題', '左下角選單「回報問題」，寫下剛才按了什麼、結果發生什麼。登入後可以直接送出，也看得到處理狀態。'],
+    ]],
     ['其他', [
       ['深色模式', '「設定 → 偏好設定」切換淺色／深色。'],
       ['裝成 App', '左下角選單「取得 App」安裝到桌面或手機主畫面，離線也能看已存的書庫。'],
       ['資料存在哪裡', '收藏、筆記、重點、專案、偏好：登入後同步到帳號；<b>PDF 檔只存在這台電腦的瀏覽器</b>，換電腦要重新匯入。'],
       ['快捷鍵', '<kbd>Ctrl K</kbd> 快速搜尋・<kbd>/</kbd> 搜尋頁・<kbd>Ctrl ,</kbd> 設定・<kbd>Esc</kbd> 關閉視窗'],
       ['隱私權與授權', '「設定 → 隱私權與授權」說明資料存在哪裡、哪些內容會送到外部服務、著作權與分享 PDF 的注意事項，也可以關閉 Google 翻譯、依興趣上網找論文、自動分享 PDF。'],
-      ['意見回饋', '左下角選單「傳送意見回饋」到 GitHub 回報問題或建議。'],
+      ['版本更新', '左下角選單「版本更新」可以看新功能和檢查更新。有新版時會在畫面下方提醒，開會時不會打擾你。'],
     ]],
   ];
   const ownHelp = ['排行榜', '分類', '搜尋', '搜尋文獻：本站收錄／學術資料庫', '追蹤搜尋', '研究洞察'];
   G.forEach(g => { g[1] = g[1].filter(([t]) => isOpen() ? t !== '搜尋學術資料庫' : !ownHelp.includes(t)); });
-  return G.map(([sec, items], si) => `<section class="section">${secHead(sec, '')}${items.map(([t, b], i) => `<details class="guide"><summary><span class="g-n">${si + 1}.${i + 1}</span>${t}</summary><div class="g-body"><p>${b}</p></div></details>`).join('')}</section>`).join('');
+  return G;
+}
+const HELP_HOT = ['開會議與分享螢幕', '匯入電腦裡的 PDF', '文獻整理表（寫作工具）', '引用句子（照搬原句）', '小組共用專案', '換電腦後 PDF 不見了', '找不到全文', '看到的還是舊畫面'];
+const HELP_ALIAS = { '開會議與分享螢幕': '共享屏幕 分享屏幕 投影 視訊 视频 会议 meeting share screen', '按不了分享螢幕': '分享屏幕 黑屏 不能分享 share screen', '匯入電腦裡的 PDF': '上傳 上传 导入 拖曳 upload import', '換電腦後 PDF 不見了': '換裝置 不見 同步 sync', '看到的還是舊畫面': '更新 升級 升级 重新整理 update refresh', '個人資料與頭像': '大頭貼 头像 配件 帽子 眼鏡 avatar', '登入與帳號': '註冊 注册 登录 login', '找不到全文': '下載 下载 訂閱 付費 圖書館 library', '引用句子（照搬原句）': 'APA 頁碼 cite', '裝成 App': '安裝 安装 桌面 手機 install', '回報問題': '錯誤 故障 bug 意見 反馈', '小組共用專案': '組員 分享 邀請 小组 team', '文獻整理表（寫作工具）': '自變數 依變數 量表 理論 表格 Excel' };
+const HELP_GO = { '個人資料與頭像': ['#/account', '打開設定'], '研究興趣': ['#/account', '打開設定'], '匯入電腦裡的 PDF': ['#/library', '打開書庫'], '小組共用專案': ['#/projects', '打開專案'], '文獻整理表（寫作工具）': ['#/projects', '打開專案'], '專案': ['#/projects', '打開專案'], '開會議與分享螢幕': ['#/meet', '打開會議'], '邀請組員加入會議': ['#/meet', '打開會議'], '看到的還是舊畫面': ['#/version', '打開版本更新'], '版本更新': ['#/version', '打開版本更新'], '回報問題': ['#/report', '回報問題'], '新增文獻': ['#/explore', '打開新增文獻'], '批次匯入': ['#/explore', '打開新增文獻'], '搜尋學術資料庫': ['#/search', '打開搜尋'], '搜尋結果不準': ['#/search', '打開搜尋'], '為你推薦': ['#/foryou', '打開為你推薦'] };
+const TUTOR = [
+  { i: 'search', n: '找第一篇文獻', go: ['#/search', '去搜尋'], s: [['輸入研究主題', '打開「搜尋文獻」，輸入主題後按 Enter。中文和英文都可以，中文會先翻成英文再查。'], ['縮小範圍', '用年份、期刊或研究方法篩選。想直接閱讀，就勾選免費全文。'], ['收進書庫', '看到喜歡的按「收藏」，之後在「我的書庫」就找得到。']] },
+  { i: 'grid', n: '做文獻整理表', go: ['#/projects', '去我的專案'], s: [['建立專案', '在「我的專案」新增一個專案，再把收藏的文獻加進去。'], ['打開整理表', '專案頁「寫作工具」裡有「文獻整理表」，欄位名稱可以自己訂，例如理論基礎、自變數。'], ['放進原句', '在閱讀器框選句子，按「整理表」就能放進指定的格子，並附上頁碼。頁碼請對照原文確認。']] },
+  { i: 'video', n: '開會並分享螢幕', go: ['#/meet', '去開會'], s: [['開始會議', '在「會議」頁按「開新會議」。剛進去時麥克風和鏡頭都是關的。'], ['邀請組員', '按「會議資訊」複製連結傳給組員，對方申請加入時，核對名稱再允許。'], ['分享螢幕', '用電腦按「分享螢幕」，選擇分頁或視窗。講完再按一次就停止分享。']] },
+];
+const helpNorm = x => String(x).toLowerCase().normalize('NFKC').replace(/<[^>]+>/g, '').replace(/怎麼|怎么|如何|怎樣|請問|可以|能不能|為什麼|[?？嗎吗，。、的了\s]/g, '');
+function helpList() {
+  const G = guideData(), q = helpNorm(ui.helpQ || ''), all = G.flatMap(([sec, items]) => items.map(([t, b]) => ({ sec, t, b })));
+  let list, head;
+  if (q) {
+    list = all.map(x => { const t = helpNorm(x.t + i18nText(x.t)); return [x, t.includes(q) ? 3 : helpNorm(HELP_ALIAS[x.t] || '').includes(q) ? 2 : helpNorm(x.b + (LANG === 'zh' ? '' : i18nText(x.b))).includes(q) ? 1 : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(x => x[0]); head = '搜尋結果';
+  } else if (!ui.helpSec) { list = HELP_HOT.map(t => all.find(x => x.t === t)).filter(Boolean); head = '常見問題'; }
+  else { list = all.filter(x => x.sec === ui.helpSec); head = ui.helpSec; }
+  return `<div class="hp-head"><h3>${head}</h3><small>${list.length} 項</small></div>` + (list.map((x, i) => { const g = HELP_GO[x.t]; return `<details class="guide" ${q && !i ? 'open' : ''}><summary>${x.t}</summary><div class="g-body"><p>${x.b}</p>${g ? `<a class="btn soft" href="${g[0]}">${g[1]}</a>` : ''}</div></details>`; }).join('')
+    || `<div class="empty">${icon('search')}<h4>沒有找到相符的說明</h4><p>換個說法試試，例如「PDF」「開會」「頭像」。</p></div>`);
 }
 function pageHelp() {
-  return ['說明', `<div class="page-head"><div><div class="eyebrow">使用說明</div><h2>說明</h2></div></div><p class="lead">點開每一項看怎麼用。</p>${guideHtml()}`];
+  const secs = guideData().map(g => g[0]); if (ui.helpSec && !secs.includes(ui.helpSec)) ui.helpSec = '';
+  return ['說明', `<div class="page-head"><div><div class="eyebrow">使用說明</div><h2>你想完成什麼？</h2></div></div>
+    <label class="hp-search">${icon('search')}<input type="search" id="helpQ" data-k="helpQ" value="${esc(ui.helpQ || '')}" placeholder="搜尋問題，例如「怎麼分享螢幕」" aria-label="搜尋使用說明" autocomplete="off"></label>
+    <div class="hp-tut">${TUTOR.map((x, i) => `<button data-action="tutor" data-v="${i}"><span class="hp-ic">${icon(x.i)}</span><span><b>${x.n}</b><small>${x.s.length} 個步驟</small></span></button>`).join('')}</div>
+    <div class="hp-secs" id="helpSecs" ${ui.helpQ ? 'hidden' : ''}>${[['', '常見問題'], ...secs.map(x => [x, x])].map(([v, n]) => `<button class="pill ${(ui.helpSec || '') === v ? 'on' : ''}" data-action="help-sec" data-v="${v}" data-k="hs-${v}">${n}</button>`).join('')}</div>
+    <div id="helpList" aria-live="polite">${helpList()}</div>
+    <div class="hp-foot"><span>找不到答案？</span><a class="btn soft" href="#/report">${icon('chat')}回報問題</a></div>`];
+}
+function tutorSheet(i, n = 0) {
+  const x = TUTOR[i], last = n === x.s.length - 1; if (!x) return;
+  openSheet(`<h3>${x.n}</h3><p class="lead">步驟 ${n + 1} / ${x.s.length}</p><div class="hp-bar"><span style="width:${(n + 1) / x.s.length * 100}%"></span></div>
+    <div class="hp-step"><b>${x.s[n][0]}</b><p>${x.s[n][1]}</p></div>
+    <div class="sheet-actions">${n ? `<button class="btn soft" data-action="tutor" data-v="${i}" data-id="${n - 1}">上一步</button>` : ''}${last ? `<a class="btn" href="${x.go[0]}" data-action="close-sheet-go">${x.go[1]}</a>` : `<button class="btn" data-action="tutor" data-v="${i}" data-id="${n + 1}">下一步</button>`}</div>`);
+}
+document.addEventListener('input', e => { if (e.target.id !== 'helpQ') return; ui.helpQ = e.target.value; $('#helpList').innerHTML = helpList(); $('#helpSecs').hidden = !!ui.helpQ.trim(); hydrateIcons(); });
+
+/* ================= 版本更新 ================= */
+const BUILD = +((document.querySelector('script[src*="app.js"]') || {}).src || '').split('v=')[1] || 0;
+const RELEASES = [
+  { v: '1.1', d: '2026-12-27', n: '個人化與使用說明', x: ['16 個立體頭像，可以搭配底色、帽子、眼鏡和小配件', '文獻整理表換新外觀，可以切換卡片、搜尋和排序', '使用說明可以搜尋，並加入分步教學', '新增版本更新頁，有新版時會提醒', '可以直接在網站裡回報問題，並查看處理狀態'] },
+  { v: '1.0', d: '2026-12-26', n: 'LitSpace 首發版', x: ['搜尋學術資料庫，收藏並整理自己的書庫', '閱讀 PDF、中英對照翻譯、畫重點和引用', '建立專案、文獻整理表，和組員共用', '視訊會議與螢幕分享'] },
+];
+const APP_VER = RELEASES[0].v;
+const UPD = { next: 0, later: false, busy: false, fresh: false };
+const autoUpd = () => localStorage.getItem('ls-autoupd') !== '0';
+const inCall = () => { const c = $('#lsCall'); return !!c && !c.hidden; };
+async function checkUpdate(manual) {
+  if (UPD.busy) return; if (!navigator.onLine) { if (manual) toast('目前離線，連上網路後再檢查'); return; }
+  UPD.busy = true;
+  try {
+    const r = await fetch('sw.js?v=check', { cache: 'no-store' }); const m = /litsearch-v(\d+)/.exec(await r.text()); if (!r.ok || !m) throw new Error('HTTP ' + r.status);
+    localStorage.setItem('ls-updt', Date.now()); UPD.next = BUILD && +m[1] > BUILD ? +m[1] : 0; if (manual) UPD.later = false;
+    if (manual) toast(UPD.next ? '有新版本可以更新' : '已經是最新版');
+  } catch (e) { if (manual) toast('檢查失敗，請稍後再試'); }
+  UPD.busy = false; noticeCard(); if (parseHash().parts[0] === 'version') render();
+}
+function autoCheck() { if (autoUpd() && document.visibilityState === 'visible' && Date.now() - (+localStorage.getItem('ls-updt') || 0) > 18e5) checkUpdate(); }
+async function applyUpdate() {
+  if (inCall()) return toast('正在開會，會議結束後再更新');
+  toast('更新中…', 8000);
+  if (AUTH.user) { clearTimeout(pushTimer); saveState(true); await Promise.race([pushNow(), new Promise(r => setTimeout(r, 4000))]); }
+  try { const g = await navigator.serviceWorker.getRegistration(); if (g) await Promise.race([g.update(), new Promise(r => setTimeout(r, 4000))]); } catch {}
+  location.reload();
+}
+function pageVersion() {
+  const last = +localStorage.getItem('ls-updt');
+  return ['版本更新', `<div class="page-head"><div><div class="eyebrow">LitSpace</div><h2>版本更新</h2></div><button class="btn soft" data-action="upd-check" data-k="upd-check">檢查更新</button></div>
+    <div class="acct-card vr-now"><img src="icons/icon-192.png" alt="" width="64" height="64"><div class="acct-main"><h3>LitSpace ${APP_VER}</h3><p>${UPD.next ? '有新版本可以更新。你的書庫和筆記都會保留。' : last ? '已經是最新版' : '目前使用的版本'}</p>${last ? `<p class="small">上次檢查：${new Date(last).toLocaleString(LOC, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>` : ''}</div>${UPD.next ? '<div class="acct-acts"><button class="btn" data-action="upd-now">立即更新</button></div>' : ''}</div>
+    <div class="lg-pref vr-pref"><div><b>自動檢查更新</b><small>開啟網站或回到視窗時檢查，有新版才提醒。開會時不會打擾你。</small></div>${sw(autoUpd(), 'upd-auto', '自動檢查更新')}</div>
+    <section class="section">${secHead('版本紀錄', '')}${RELEASES.map((r, i) => `<article class="vr-item"><div class="vr-v"><b>${r.v}</b><small>${r.d.replace(/-/g, '/')}</small></div><div><h4>${r.n}${i ? '' : '<span class="tag">目前版本</span>'}</h4><ul>${r.x.map(t => `<li>${t}</li>`).join('')}</ul></div></article>`).join('')}</section>
+    <p class="notice mt">${icon('info')}<span>裝在桌面或手機的 App 也會跟著更新，不用重新安裝。</span></p>`];
+}
+/* 畫面下方的提醒卡：有新版本 → 剛更新完 */
+function noticeCard() {
+  let el = $('#noticeCard'); const busy = inCall() || !$('#reader').hidden;
+  const html = busy ? '' : UPD.next && !UPD.later ? '<b>LitSpace 有新版本</b><p>更新只要幾秒，書庫和筆記都會保留。</p><div class="hstack"><button class="btn" data-action="upd-now">立即更新</button><button class="btn soft" data-action="upd-later">稍後</button></div>'
+    : UPD.fresh ? `<b>已更新到 LitSpace ${APP_VER}</b><p>${RELEASES[0].n}</p><div class="hstack"><button class="btn" data-action="upd-seen" data-v="go">看新功能</button><button class="btn soft" data-action="upd-seen">知道了</button></div>` : '';
+  if (!html) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('aside'); el.id = 'noticeCard'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '提醒'); document.body.appendChild(el); }
+  if (el._h !== html) { el._h = html; el.innerHTML = html; }
+}
+
+/* ================= 回報問題 ================= */
+const RP_AREA = ['文獻搜尋', 'PDF 閱讀與匯入', '書庫與同步', '專案與整理表', '會議與螢幕分享', '登入與帳號', '頭像與設定', '其他'];
+const RP_IMPACT = ['無法繼續使用', '部分功能異常', '畫面顯示問題', '功能建議'];
+const isApp = () => matchMedia('(display-mode: standalone)').matches;
+const diagText = () => { const u = navigator.userAgent, b = (u.match(/(Edg|OPR|Firefox|Chrome|Version)\/(\d+)/) || []); return ['LitSpace ' + APP_VER + ' (' + BUILD + ')', isApp() ? 'App' : 'Web', ({ Edg: 'Edge', OPR: 'Opera', Version: 'Safari' }[b[1]] || b[1] || '?') + ' ' + (b[2] || ''), /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'macOS' : 'Linux', innerWidth + '×' + innerHeight, LANG].join(' · '); };
+const cloudId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const tsMs = x => x && x.toMillis ? x.toMillis() : 0;
+const whenText = n => n ? new Date(n).toLocaleString(LOC, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const RP = { mine: null, uid: null, at: 0 };
+async function loadMine() {
+  if (!AUTH.user) return; const uid = AUTH.user.uid; RP.uid = uid; RP.at = Date.now();
+  try { const { F, db } = AUTH.fb; const q = await F.getDocs(F.query(F.collection(db, 'reports'), F.where('uid', '==', uid))); RP.mine = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => tsMs(b.created) - tsMs(a.created)); }
+  catch (e) { console.warn('reports', e); RP.mine = []; }
+  if (parseHash().parts[0] === 'report') { const el = $('#rpMine'); if (el) el.innerHTML = mineHtml(); }
+}
+const mineHtml = () => !RP.mine || !RP.mine.length ? '' : `<section class="section">${secHead('我的回報', '')}<div class="rp-list">${RP.mine.map(r => `<div class="rp-item"><div><b>${esc(r.area)}</b><small>${esc(r.impact)}・${whenText(tsMs(r.created))}</small><p data-noi18n>${esc(r.text)}</p></div><span class="tag ${r.status === 'done' ? 'ok' : ''}">${r.status === 'done' ? '已處理' : '處理中'}</span></div>`).join('')}</div></section>`;
+function pageReport() {
+  const d = ui.rp ||= { area: '', impact: RP_IMPACT[1], text: '', diag: true, mail: false }; const u = AUTH.user;
+  if (u && RP.uid !== u.uid) RP.mine = null;
+  if (u && (RP.uid !== u.uid || Date.now() - RP.at > 3000)) loadMine();
+  return ['回報問題', `<div class="page-head"><div><div class="eyebrow">幫助我們改進</div><h2>回報問題</h2></div></div>
+    <p class="lead-sm">寫下剛才按了什麼、結果發生什麼，我們比較容易找到原因。請不要填密碼、會議連結或還沒發表的研究內容。</p>
+    <form class="rp-form" data-form="report">
+      <div class="rp-two"><label>哪個功能<select class="field" name="area" required><option value="" ${d.area ? '' : 'selected'} disabled>請選擇</option>${RP_AREA.map(x => `<option value="${x}" ${d.area === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label>影響程度<select class="field" name="impact">${RP_IMPACT.map(x => `<option value="${x}" ${d.impact === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
+      <label>發生什麼事<textarea class="note" name="text" rows="6" required minlength="5" maxlength="1000" placeholder="例如：按「分享螢幕」並選好視窗後，組員還是看不到畫面。" data-k="rp-text">${esc(d.text)}</textarea></label>
+      <label class="mx-check"><input type="checkbox" name="diag" ${d.diag ? 'checked' : ''}><span>附上診斷資訊<small data-noi18n>${esc(diagText())}</small></span></label>
+      ${u && u.email ? `<label class="mx-check"><input type="checkbox" name="mail" ${d.mail ? 'checked' : ''}><span>可以用電子郵件回覆我<small data-noi18n>${esc(u.email)}</small></span></label>` : ''}
+      ${u ? '<div><button class="btn" type="submit">送出回報</button></div>'
+      : `<p class="notice">${icon('info')}<span>登入後可以直接送出，也看得到處理狀態。不登入的話，可以複製內容，或到 GitHub 公開回報。</span></p><div class="hstack">${AUTH.enabled ? '<button class="btn" type="button" data-action="login-open">登入</button>' : ''}<button class="btn soft" type="button" data-action="rp-copy">複製內容</button><a class="btn plain" href="https://github.com/Judy7113/litspace/issues/new" target="_blank" rel="noopener">GitHub 公開回報</a></div>`}
+    </form><div id="rpMine">${u ? mineHtml() : ''}</div>`];
+}
+const rpRead = f => { const d = ui.rp; ['area', 'impact', 'text'].forEach(k => { if (f[k]) d[k] = f[k].value; }); d.diag = !!(f.diag && f.diag.checked); d.mail = !!(f.mail && f.mail.checked); };
+document.addEventListener('input', e => { const f = e.target.closest && e.target.closest('form[data-form=report]'); if (f) rpRead(f); });
+async function sendReport(btn) {
+  const d = ui.rp, u = AUTH.user, text = d.text.trim(); if (!u) return; if (!d.area || text.length < 5) return toast('請選擇功能，並寫下發生什麼事');
+  btn.disabled = true;
+  try {
+    const { F, db } = AUTH.fb;
+    await F.setDoc(F.doc(db, 'reports', cloudId()), { uid: u.uid, area: d.area, impact: d.impact, text, diag: d.diag ? diagText().slice(0, 200) : '', mail: d.mail ? u.email || '' : '', status: 'open', created: F.serverTimestamp() });
+    ui.rp = null; toast('已送出，謝謝你的回報'); await loadMine(); render();
+  } catch (e) { console.warn(e); btn.disabled = false; toast(e.code === 'permission-denied' ? '回報功能尚未開放，請先複製內容，或改用 GitHub 公開回報' : authMsg(e), 4000); }
+}
+/* 程式錯誤：同意統計並登入時才記錄，去掉引號裡的內容、網址和長數字，同一個錯誤每次開啟只送一次 */
+const ERRS = new Set();
+function logError(msg, at) {
+  if (statsOff() || !AUTH.user || !AUTH.fb || !navigator.onLine || ERRS.size >= 5) return;
+  const clean = String(msg || '').replace(/https?:\/\/\S+/g, '[url]').replace(/(["'“「`])[^"'”」`]*(["'”」`])/g, '$1…$2').replace(/\S+@\S+/g, '[mail]').replace(/\d{5,}/g, '#').slice(0, 160).trim(); if (!clean) return;
+  const place = String(at || '').replace(/^.*\/([\w.-]+)(?:\?[^:]*)?(:\d+)?.*$/, '$1$2').slice(0, 60);
+  const key = clean + place; if (ERRS.has(key)) return; ERRS.add(key);
+  const { F, db } = AUTH.fb;
+  F.setDoc(F.doc(db, 'errors', cloudId()), { msg: clean, at: place, page: (parseHash().parts[0] || 'today').slice(0, 20), ver: APP_VER, app: isApp(), created: F.serverTimestamp() }).catch(() => {});
+}
+window.addEventListener('error', e => { if (e.message) logError(e.message, (e.filename || '') + ':' + (e.lineno || 0)); });
+window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r && !/abort|network|fetch/i.test(r.name + r.message)) logError(r.code || r.message || r, ''); });
+
+/* ================= 管理後台：只有 admins 名單上的帳號看得到，權限由 firestore.rules 把關 ================= */
+const ADM = { reports: null, errors: null, err: '', days: 7, st: 'open', busy: false };
+async function checkAdmin() {
+  AUTH.admin = false; const u = AUTH.user; if (!u) return;
+  try { const { F, db } = AUTH.fb; const d = await F.getDoc(F.doc(db, 'admins', u.uid)); if (AUTH.user === u) AUTH.admin = d.exists(); } catch {}
+  if (AUTH.admin && parseHash().parts[0] === 'admin') render();
+}
+async function loadAdmin() {
+  if (ADM.busy || !AUTH.admin) return; ADM.busy = true; ADM.err = '';
+  try {
+    const { F, db } = AUTH.fb; const get = async (n, max) => (await F.getDocs(F.query(F.collection(db, n), F.orderBy('created', 'desc'), F.limit(max)))).docs.map(d => ({ id: d.id, ...d.data() }));
+    [ADM.reports, ADM.errors] = await Promise.all([get('reports', 200), get('errors', 500)]);
+  } catch (e) { console.warn(e); ADM.err = authMsg(e); ADM.reports ||= []; ADM.errors ||= []; }
+  ADM.busy = false; if (parseHash().parts[0] === 'admin') render();
+}
+function pageAdmin() {
+  if (!AUTH.admin) return ['找不到頁面', `<div class="empty">${icon('lock')}<h4>只有管理者可以看這一頁</h4><p><a href="#/today">回到今日</a></p></div>`];
+  if (!ADM.reports) { loadAdmin(); return ['管理後台', '<div class="spinner"></div>']; }
+  const day = n => { const d = new Date(n); return d.getMonth() + 1 + '/' + d.getDate(); }, from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - ADM.days + 1);
+  const errs = ADM.errors.filter(e => tsMs(e.created) >= +from), open = ADM.reports.filter(r => r.status !== 'done');
+  const days = Array.from({ length: ADM.days }, (_, i) => { const d = new Date(from); d.setDate(d.getDate() + i); const k = day(d); return [k, errs.filter(e => day(tsMs(e.created)) === k).length]; }), max = Math.max(1, ...days.map(d => d[1]));
+  const vers = Object.entries(errs.reduce((o, e) => { o[e.ver] = (o[e.ver] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]);
+  const groups = Object.values(errs.reduce((o, e) => { const k = e.msg + '|' + e.at; (o[k] ||= { ...e, ids: [], n: 0, last: 0 }).n++; o[k].ids.push(e.id); o[k].last = Math.max(o[k].last, tsMs(e.created)); return o; }, {})).sort((a, b) => b.n - a.n);
+  ADM.groups = groups; const list = ADM.st === 'all' ? ADM.reports : ADM.reports.filter(r => (r.status === 'done') === (ADM.st === 'done'));
+  const stat = (n, t) => `<div><b>${n}</b><small>${t}</small></div>`;
+  return ['管理後台', `<div class="page-head"><div><div class="eyebrow">只有你看得到</div><h2>管理後台</h2></div><button class="btn soft" data-action="adm-load" data-k="adm-load">重新整理</button></div>
+    ${ADM.err ? `<p class="notice">${icon('info')}<span>${esc(ADM.err)}</span></p>` : ''}
+    <div class="ad-stats">${stat(open.length, '待處理的回報')}${stat(ADM.reports.filter(r => tsMs(r.created) >= +from).length, ADM.days === 7 ? '近七天的回報' : '近三十天的回報')}${stat(errs.length, ADM.days === 7 ? '近七天的程式錯誤' : '近三十天的程式錯誤')}</div>
+    <section class="section">${secHead('使用者回報', '')}<div class="seg">${[['open', '待處理'], ['done', '已處理'], ['all', '全部']].map(([k, n]) => `<button class="${ADM.st === k ? 'on' : ''}" data-action="adm-st" data-v="${k}" data-k="ad-${k}">${n}</button>`).join('')}</div>
+      <div class="rp-list">${list.map(r => `<div class="rp-item"><div><b>${esc(r.area)}</b><small>${esc(r.impact)}・${whenText(tsMs(r.created))}</small><p data-noi18n>${esc(r.text)}</p>${r.diag ? `<small data-noi18n>${esc(r.diag)}</small>` : ''}${r.mail ? `<a data-noi18n href="mailto:${esc(encodeURIComponent(r.mail).replace('%40', '@'))}?subject=${encodeURIComponent('LitSpace 回報')}">${esc(r.mail)}</a>` : ''}</div><button class="btn soft" data-action="adm-done" data-v="${esc(r.id)}">${r.status === 'done' ? '改回待處理' : '標記已處理'}</button></div>`).join('') || '<p class="muted">沒有符合的回報。</p>'}</div></section>
+    <section class="section">${secHead('程式錯誤', '只包含登入且沒有關閉匿名統計的使用者')}<div class="seg">${[7, 30].map(n => `<button class="${ADM.days === n ? 'on' : ''}" data-action="adm-days" data-v="${n}" data-k="ad-d${n}">${n === 7 ? '近七天' : '近三十天'}</button>`).join('')}</div>
+      <div class="ad-bars" role="img" aria-label="${days.map(d => d[0] + '：' + d[1]).join('，')}">${days.map(([k, n], i) => `<div title="${k}：${n}"><em>${n || ''}</em><span style="height:${n / max * 100}%"></span><small>${ADM.days === 7 || i % 5 === 0 ? k : ''}</small></div>`).join('')}</div>
+      ${vers.length ? `<p class="small muted">各版本錯誤：${vers.map(([v, n]) => `${esc(v)} (${n})`).join('、')}</p>` : ''}
+      <div class="rp-list">${groups.map((g, i) => `<div class="rp-item"><div><b data-noi18n>${esc(g.msg)}</b><small data-noi18n>${esc([g.at, '/' + g.page, 'v' + g.ver].filter(Boolean).join(' · '))}</small><small>${g.n} 次・最近 ${whenText(g.last)}</small></div><button class="btn plain" data-action="adm-clear" data-v="${i}">清除紀錄</button></div>`).join('') || '<p class="muted">這段時間沒有錯誤。</p>'}</div></section>
+    <section class="section">${secHead('使用人數', '')}<p class="lead-sm">人數、常看的頁面和裝置類型在 Google Analytics，不計算已關閉統計的使用者。</p><a class="btn soft" href="https://analytics.google.com/" target="_blank" rel="noopener">${icon('external')}打開 Google Analytics</a></section>`];
 }
 
 /* ================= 隱私權與授權 ================= */
@@ -2586,7 +2849,7 @@ function legalHtml() {
   <div class="lg-rows">${row('data', '我們如何保存你的資料')}${row('ext', '哪些內容會送到外部服務')}${row('copy', '著作權與分享 PDF 的注意事項')}${row('lic', '資料來源與開放原始碼授權')}${row('note', '使用注意事項（機器翻譯與自動整理）')}<a class="lg-row" href="privacy.html" target="_blank" rel="noopener">完整隱私權政策<span class="mp-chev">›</span></a></div>
   <h4 class="lg-h">偏好設定</h4>
   ${pref('使用 Google 翻譯', '比較準，但要翻譯的文字會送到 Google（忙碌時改用 MyMemory）。關閉後改用瀏覽器內建翻譯，文字不外傳，但不是每個瀏覽器都有。', S.tr !== 'builtin', 'pv-tr')}
-  ${pref('匿名訪客統計', '用 Google Analytics 統計有多少人來、看了哪幾類頁面，幫助改進網站。不會送出你的 Email、筆記或文獻內容。這個設定只影響這台電腦。', !statsOff(), 'pv-ga')}
+  ${pref('匿名訪客統計', '用 Google Analytics 統計有多少人來、看了哪幾類頁面。登入時也會送出程式錯誤的代碼，方便修正。不會送出你的 Email、筆記或文獻內容。這個設定只影響這台電腦。', !statsOff(), 'pv-ga')}
   ${pref('依興趣上網找新論文', '「為你推薦」會把你的興趣關鍵字（英文）送到 OpenAlex，查最近 45 天的論文。', prefOf().live !== false, 'pv-live')}
   ${pref('自動分享 PDF 給組員', '在小組共用專案裡，自動上傳你電腦裡的 PDF 給成員。請只分享開放取用或你有權分享的檔案。', S.sharePdf !== false, 'pv-share')}`;
 }
@@ -2602,6 +2865,7 @@ const LEGAL = {
     <div><dt>學校圖書館</dt><dd>按「用學校圖書館開啟」或「查學校有沒有訂」時，會把論文篇名或期刊名帶到你選的學校圖書館網站。帳號密碼只在圖書館的網站輸入，LitSpace 不會經手。</dd></div>
     <div><dt>CrossRef</dt><dd>用 DOI 查詢書目時送出的 DOI。</dd></div>
     <div><dt>Google Analytics</dt><dd>匿名訪客統計：看了哪一類頁面（例如「今日」「閱讀器」）、介面語言、大概地區與裝置類型。不送 Email、筆記、文獻內容或邀請連結。可在「隱私權與授權 → 匿名訪客統計」關閉；瀏覽器開啟「不要追蹤」時不會啟用。</dd></div>
+    <div><dt>回報問題與錯誤紀錄</dt><dd>「回報問題」只送出你填的內容，以及你勾選的診斷資訊或 Email。登入且沒有關閉匿名統計時，程式出錯會記錄錯誤代碼、頁面種類和版本，不含你的身分、筆記或文獻內容。</dd></div>
     <div><dt>Google 翻譯／MyMemory</dt><dd>要翻譯的英文段落、摘要、標題，以及外部搜尋時輸入的中文關鍵字。可在下方關閉，改用瀏覽器內建翻譯。</dd></div>
     <div><dt>Google Firebase</dt><dd>登入資訊（Email、名稱）與同步的書庫資料。</dd></div>
     <div><dt>不會送出</dt><dd>你的筆記、螢光筆重點、PDF 內容（除了上面說的翻譯段落和共用專案）都不會送到其他地方。網站沒有廣告與追蹤程式。</dd></div></dl>`],
@@ -2618,7 +2882,7 @@ const LEGAL = {
     <div><dt>PDF.js</dt><dd>Mozilla 的 PDF 閱讀元件，Apache License 2.0，授權全文見網站 vendor/pdfjs-LICENSE.txt。</dd></div>
     <div><dt>Firebase</dt><dd>Google 提供的登入與雲端資料庫服務，依 Google 服務條款使用。</dd></div>
     <div><dt>翻譯服務</dt><dd>Google 翻譯、MyMemory（translated.net）、瀏覽器內建翻譯。免費翻譯介面僅供個人與學術用途。</dd></div>
-    <div><dt>頭像與圖示</dt><dd>網站自行繪製的 SVG 圖案；期刊封面是依期刊名稱自動產生的色塊，不是出版社的封面圖。</dd></div>
+    <div><dt>頭像與圖示</dt><dd>網站自己的圖案；期刊封面是依期刊名稱自動產生的色塊，不是出版社的封面圖。</dd></div>
     <div><dt>本網站</dt><dd>LitSpace 原始碼放在 GitHub（github.com/Judy7113/litspace）。</dd></div></dl>`],
   note: ['使用注意事項', `<dl class="info help-dl">
     <div><dt>機器翻譯</dt><dd>中文翻譯、外部搜尋的中文轉英文關鍵字都是機器翻譯，可能有錯（例如專有名詞），寫作前請人工確認。</dd></div>
@@ -3091,16 +3355,34 @@ document.addEventListener('click', ev => {
     case 'auth-mode': authSheet(v); break;
     case 'google': googleLogin(t); break;
     case 'pick-av-reg': ui.pickAv = +v; t.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); break;
-    case 'pick-av': if (AUTH.user) { AUTH.profile = { ...(AUTH.profile || {}), avatar: +v }; rememberProfile(); pushNow(); } else { S.profile.avatar = +v; saveState(); } render(); toast('已更換頭像'); break;
+    case 'av-edit': avSheet(); break;
+    case 'av-set': { const k = t.dataset.k2, i = +v; if (k === 'part') { const slot = AV_PARTS[i][1]; ui.av[slot] = ui.av[slot] === i ? -1 : i; } else { if (k === 'role' && ui.av.color === AV_SKY[ui.av.role]) ui.av.color = AV_SKY[i]; ui.av[k] = i; } avDraw(`[data-k2="${k}"][data-v="${i}"]`); break; }
+    case 'av-clear': Object.assign(ui.av, AV_NONE); avDraw('[data-action="av-save"]'); break;
+    case 'av-rand': { const r = n => Math.floor(Math.random() * n); ui.av = { role: (ui.av.role + 1 + r(15)) % 16, color: r(7), top: r(4) - 1, spec: [-1, -1, 3, 4][r(4)], pin: [-1, -1, 5, 7][r(4)], tie: r(3) ? -1 : 6 }; avDraw('[data-action="av-rand"]'); break; }
+    case 'av-save': { const n = avEnc(ui.av); if (AUTH.user) { AUTH.profile = { ...(AUTH.profile || {}), avatar: n }; rememberProfile(); pushNow(); } else { S.profile.avatar = n; saveState(); } closeSheet(); render(); toast('已更換頭像'); break; }
     case 'logout': AUTH.fb.A.signOut(AUTH.fb.auth).then(() => { toast('已登出'); go('#/'); }); break;
     case 'reset-pw': { const em = ($('#sheet input[name=email]') || {}).value; if (!em) { $('#authErr').textContent = '請先在上面輸入 Email'; break; } AUTH.fb.A.sendPasswordResetEmail(AUTH.fb.auth, em).then(() => { $('#authErr').textContent = ''; toast('已寄出重設密碼信，請查看信箱'); }, e => { $('#authErr').textContent = authMsg(e); }); break; }
     case 'reset-pw-me': AUTH.fb.A.sendPasswordResetEmail(AUTH.fb.auth, AUTH.user.email).then(() => toast('已寄出重設密碼信'), e => toast(authMsg(e))); break;
     case 'delete-account': openSheet(`<h3>刪除帳號？</h3><p class="lead">會刪除這個帳號，以及雲端上的收藏、筆記與閱讀紀錄，無法復原。這台電腦裡的 PDF 不受影響。</p><div class="sheet-actions"><button class="btn soft" data-action="close-sheet">取消</button><button class="btn" style="background:var(--danger)" data-action="delete-account-ok">刪除帳號</button></div>`); break;
-    case 'delete-account-ok': (async () => { const { A, F, auth, db } = AUTH.fb; const u = AUTH.user; try { await F.deleteDoc(F.doc(db, 'users', u.uid)); await A.deleteUser(u); localStorage.removeItem('litsearch-u-' + u.uid); closeSheet(); toast('帳號已刪除'); go('#/today'); } catch (e) { closeSheet(); toast(authMsg(e), 4000); if (e.code === 'auth/requires-recent-login') pushNow(); } })(); break;
+    case 'delete-account-ok': (async () => { const { A, F, auth, db } = AUTH.fb; const u = AUTH.user; try { try { const mine = await F.getDocs(F.query(F.collection(db, 'reports'), F.where('uid', '==', u.uid))); await Promise.all(mine.docs.map(d => F.deleteDoc(F.doc(db, 'reports', d.id)))); } catch (e) { if (e.code !== 'permission-denied') throw e; } await F.deleteDoc(F.doc(db, 'users', u.uid)); await A.deleteUser(u); localStorage.removeItem('litsearch-u-' + u.uid); closeSheet(); toast('帳號已刪除'); go('#/today'); } catch (e) { closeSheet(); toast(authMsg(e), 4000); if (e.code === 'auth/requires-recent-login') pushNow(); } })(); break;
     case 'acct-menu': $('.menu-pop') ? closeMenu() : acctMenu(t); break;
     case 'menu-go': closeMenu(); go(v); break;
     case 'menu-lang': closeMenu(); langSheet(); break;
     case 'set-lang': if (v !== LANG) { localStorage.setItem('ls-lang', v); location.reload(); } else closeSheet(); break;
+    case 'tutor': tutorSheet(+v, +(t.dataset.id || 0)); break;
+    case 'close-sheet-go': closeSheet(); go(t.getAttribute('href')); break;
+    case 'help-sec': ui.helpSec = v; render(); break;
+    case 'upd-check': checkUpdate(true); break;
+    case 'upd-now': applyUpdate(); break;
+    case 'upd-later': UPD.later = true; noticeCard(); break;
+    case 'upd-seen': UPD.fresh = false; noticeCard(); if (v === 'go') go('#/version'); break;
+    case 'upd-auto': localStorage.setItem('ls-autoupd', autoUpd() ? '0' : '1'); render(); break;
+    case 'rp-copy': { const d = ui.rp; if (!d.text.trim()) { toast('請先寫下發生什麼事'); break; } copyText([d.area, d.impact, d.text.trim(), d.diag ? diagText() : ''].filter(Boolean).join('\n')); break; }
+    case 'adm-load': ADM.reports = null; render(); break;
+    case 'adm-st': ADM.st = v; render(); break;
+    case 'adm-days': ADM.days = +v; render(); break;
+    case 'adm-done': (async () => { const r = ADM.reports.find(x => x.id === v); if (!r) return; const st = r.status === 'done' ? 'open' : 'done'; try { const { F, db } = AUTH.fb; await F.updateDoc(F.doc(db, 'reports', v), fpath('status'), st); r.status = st; render(); toast(st === 'done' ? '已標記處理完成' : '已改回待處理'); } catch (e) { toast(authMsg(e)); } })(); break;
+    case 'adm-clear': (async () => { const g = ADM.groups[+v]; if (!g || !confirm(LANG === 'zh' ? '清除這個錯誤的紀錄？清除後無法復原。' : i18nText('清除這個錯誤的紀錄？清除後無法復原。'))) return; try { const { F, db } = AUTH.fb; await Promise.all(g.ids.map(id => F.deleteDoc(F.doc(db, 'errors', id)))); ADM.errors = ADM.errors.filter(e => !g.ids.includes(e.id)); render(); toast('已清除'); } catch (e) { toast(authMsg(e)); } })(); break;
     case 'menu-help': closeMenu(); go('#/help'); break;
     case 'menu-login': closeMenu(); if (AUTH.enabled) authSheet('login'); else go('#/account'); break;
     case 'menu-logout': closeMenu(); AUTH.fb.A.signOut(AUTH.fb.auth).then(() => { toast('已登出'); go('#/'); }); break;
@@ -3116,7 +3398,7 @@ document.addEventListener('click', ev => {
     case 'legal': legalSheet(v); break;
     case 'school-open': schoolSheet(t.dataset.t, t.dataset.doi); break;
     case 'school-set': { const p = prefOf(); p.school = v || ''; p.updated = Date.now(); saveState(); const want = ui.schoolFor; ui.schoolFor = null; if (v && want && SCHOOLS[v].copy) copyTitle(want[0]); if (v && want) window.open(SCHOOLS[v].full(...want), '_blank', 'noopener'); closeSheet(); render(); toast(v ? '已選擇' + SCHOOLS[v].name : '已取消選擇學校'); break; }
-    case 'pv-ga': if (statsOff()) { localStorage.removeItem('ls-noga'); toast(navigator.doNotTrack === '1' ? '瀏覽器開了「不要追蹤」，統計仍不會啟用' : '已開啟匿名訪客統計，重新整理後生效'); } else { localStorage.setItem('ls-noga', '1'); if (STATS.an) try { STATS.mod.setAnalyticsCollectionEnabled(STATS.an, false); } catch {} toast('已關閉匿名訪客統計'); } render(); break;
+    case 'pv-ga': setCk(ckChoice() === 'all' ? 'min' : 'all'); toast(ckChoice() !== 'all' ? '已關閉匿名訪客統計' : noTrack() ? '瀏覽器開了「不要追蹤」，統計仍不會啟用' : '已開啟匿名訪客統計'); render(); noticeCard(); break;
     case 'pv-tr': S.tr = S.tr === 'builtin' ? 'google' : 'builtin'; builtin = null; saveState(); render(); toast(S.tr === 'google' ? '改用 Google 翻譯' : '改用瀏覽器內建翻譯（不外傳）'); break;
     case 'pv-live': { const p = prefOf(); p.live = p.live === false; p.updated = Date.now(); saveState(); ui.live = null; render(); toast(p.live ? '已開啟：依興趣上網找新論文' : '已關閉：不再把興趣關鍵字送到 OpenAlex'); break; }
     case 'pv-share': S.sharePdf = S.sharePdf === false; saveState(); render(); { const ts = $('#sheet .team-sheet'); if (ts && !$('#sheetWrap').hidden) teamSheet(ts.dataset.pid); } toast(S.sharePdf ? '已開啟自動分享 PDF 給組員' : '已關閉：PDF 只留在自己電腦'); break;
@@ -3159,6 +3441,8 @@ document.addEventListener('click', ev => {
     case 'tb-colmv': { const tb = tblOf(v); const i = tb.cols.findIndex(c => c.k === t.dataset.k2); const j = i + +id; if (i < 0 || j < 0 || j >= tb.cols.length) break; [tb.cols[i], tb.cols[j]] = [tb.cols[j], tb.cols[i]]; tbTouch(tb); closeSheet(); render(); break; }
     case 'tb-coldel': { const tb = tblOf(v); const c = tb.cols.find(c => c.k === t.dataset.k2); if (!c) break; const n = Object.values(tb.cells).filter(x => x[c.k]).length; if (n && !confirm(`「${c.n}」欄有 ${n} 格內容，確定刪除？`)) break; tb.cols = tb.cols.filter(x => x !== c); Object.values(tb.cells).forEach(x => delete x[c.k]); tbTouch(tb); closeSheet(); render(); break; }
     case 'tb-pick': { const tb = tblOf(v); const p = projById(v); tb.off = {}; Object.entries(p.items).forEach(([aid, f]) => { if (t.dataset.k2 === 'none' || (t.dataset.k2 === 'f' && f !== id)) tb.off[aid] = true; }); ui.pickOpen = true; tbTouch(tb); render(); break; }
+    case 'tb-view': tbvSet(t.dataset.k2, v); render(); break;
+    case 'tb-export': tbExportSheet(v); break;
     case 'tb-fill': tbFillSheet(v, id, t.dataset.k2); break;
     case 'tb-put': { const f = ui.tbFill; if (!f) break; const s = f.src[+v]; tbAppend(f.pid, f.aid, f.k, tbText(s, t.dataset.k2)); closeSheet(); render(); toast('已放進表格'); break; }
     case 'tb-copy': { const html = tbTable(v); const txt = tbExportRows(v).map(r => r.map(x => String(x).replace(/\s+/g, ' ')).join('\t')).join('\n'); navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([txt], { type: 'text/plain' }) })]).then(() => toast('已複製表格，可貼到 Word 或 Excel'), () => copyText(txt)); break; }
@@ -3246,6 +3530,7 @@ document.addEventListener('change', ev => {
   const t = ev.target, k = t.dataset.input; if (!k) return;
   if (k === 'tr-to') { localStorage.setItem('ls-trto', t.value); builtin = null; trMem.clear(); document.querySelectorAll('.para').forEach(p => { if (p.dataset.tr === 'ok') { p.dataset.tr = ''; const z = p.querySelector('.zh'); if (z) { z.hidden = true; z.textContent = ''; } } }); toast('之後的翻譯會用新的語言'); return; }
   if (k === 'chartCat') { ui.chartCat = t.value; ui.limit = 30; render(); }
+  else if (k === 'tb-sort') { tbvSet('sort', t.value); render(); }
   else if (k === 'tb-pick') { const tb = tblOf(t.dataset.v); if (t.checked) delete tb.off[t.dataset.id]; else tb.off[t.dataset.id] = true; ui.pickOpen = true; tbTouch(tb); render(); }
   else if (k === 'tb-pj') { ui.tbPj = t.value; tbReaderSheet(ui.tbQ); }
   else if (k.startsWith('f.')) { ui.delta=false; ui.f[k.slice(2)] = t.value; ui.limit = 30; render(); }
@@ -3317,6 +3602,7 @@ document.addEventListener('submit', ev => {
     if (!matchingWatch()) watches().unshift({name:fd.title.trim(), q:ui.q, f:{...ui.f}, seen:filtered().res.map(workKey)});
     saveState(true); closeSheet(); render(); toast('已儲存搜尋'); return;
   }
+  if (f === 'report') { rpRead(ev.target); sendReport(sb); return; }
   if (f === 'login') return doAuth(() => AUTH.fb.A.signInWithEmailAndPassword(AUTH.fb.auth, fd.email.trim(), fd.password), sb);
   if (f === 'register') { AUTH.pending = { name: fd.name.trim(), avatar: ui.pickAv || 0 }; return doAuth(async () => { const c = await AUTH.fb.A.createUserWithEmailAndPassword(AUTH.fb.auth, fd.email.trim(), fd.password); await AUTH.fb.A.updateProfile(c.user, { displayName: fd.name.trim() }); AUTH.fb.A.sendEmailVerification(c.user).catch(() => {}); }, sb); }
   if (f === 'profile') { const n = (fd.name || '').trim().slice(0, 40); if (AUTH.user) { AUTH.profile = { ...(AUTH.profile || {}), name: n || me().name }; rememberProfile(); pushNow(); } else { S.profile.name = n; saveState(); } render(); toast('已儲存'); return; }
@@ -3366,6 +3652,7 @@ window.LitMeet?.init({
   }
 });
 (async () => {
+  const seen = localStorage.getItem('ls-ver'); UPD.fresh = seen !== APP_VER && !!(seen || localStorage.getItem(GUEST)); localStorage.setItem('ls-ver', APP_VER);
   catchUnlock(); loadState(); applyTheme(); applyRdp();
   await Promise.all([loadLegacy(), setVault(S.vk)]);
   rebuildIndex(); initAuth();
@@ -3373,6 +3660,8 @@ window.LitMeet?.init({
   if (localStorage.getItem('ls-home') === 'today' && AUTH.enabled && !AUTH.ready) { view.innerHTML = '<div class="spinner"></div>'; renderNav(); setTimeout(() => { if (!AUTH.ready) render(); }, 4000); }
   else render();
   checkProxy(); i18nInit(); tryUnlock();
+  noticeCard(); setTimeout(autoCheck, 5000); setInterval(() => { noticeCard(); autoCheck(); }, 60000);
+  document.addEventListener('visibilitychange', autoCheck); window.addEventListener('hashchange', noticeCard);
 })();
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(e => console.warn('離線功能未啟用', e));

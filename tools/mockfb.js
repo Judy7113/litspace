@@ -29,6 +29,10 @@ function allowSub(path) { const db = load(); const t = db['teams/' + path.split(
 function check(op, path, before, after) {
   const seg = path.split('/');
   if (seg[0] === 'users') { if (seg[1] !== uid()) throw denied(); return; }
+  const adm = !!load()['admins/' + uid()];
+  if (seg[0] === 'admins') { if (op !== 'read' || seg[1] !== uid()) throw denied(); return; }
+  if (seg[0] === 'reports') { const own = (before || after || {}).uid === uid(); if (op === 'create' ? !own || after.status !== 'open' || after.text.length < 5 : op === 'update' ? !adm : !(adm || own)) throw denied(); return; }
+  if (seg[0] === 'errors') { if (op !== 'create' && !adm) throw denied(); return; }
   if (seg[0] === 'teams' && seg.length === 2) { if (!allowTeam(op, before, after)) throw denied(); return; }
   if (seg[0] === 'teams') { if (!allowSub(path)) throw denied(); return; }
 }
@@ -47,7 +51,9 @@ export const F = {
   doc: (_db, ...p) => ({ path: p.join('/') }),
   collection: (_db, ...p) => ({ path: p.join('/') }),
   where: (f, op, v) => ({ f, op, v }),
-  query: (c, w) => ({ path: c.path, w }),
+  query: (c, ...ws) => ({ path: c.path, w: ws.find(x => x.f), max: (ws.find(x => x.max) || {}).max }),
+  orderBy: () => ({}), limit: max => ({ max }),
+  async getDocs(q) { const all = Object.entries(load()).filter(([p, d]) => p.startsWith(q.path + '/') && p.split('/').length === 2 && (!q.w || q.w.op !== '==' || d[q.w.f] === q.w.v)); all.forEach(([p, d]) => check('read', p, d, null)); if (!q.w && !load()['admins/' + uid()]) throw denied(); return { docs: all.sort((a, b) => (b[1].created || 0) - (a[1].created || 0)).slice(0, q.max || 999).map(([p, d]) => ({ id: p.split('/')[1], data: () => wrapData(d) })) }; },
   deleteField: () => DEL, serverTimestamp: () => TS,
   arrayUnion: (...x) => ({ __au: x }), arrayRemove: (...x) => ({ __ar: x }),
   async getDoc(ref) { const db = load(); const d = db[ref.path]; check('read', ref.path, d, null); return { exists: () => !!d, data: () => wrapData(d) }; },

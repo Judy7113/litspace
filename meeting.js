@@ -17,7 +17,7 @@ const displayOK = () => !!navigator.mediaDevices?.getDisplayMedia;
 const $ = selector => document.querySelector(selector);
 let room=null, invite='', nickname='', services, peerLib, bannerTimer;
 const ignored = new Set();
-const clampAv = n => (Number.isInteger(+n)&&+n>=0&&+n<100)?+n:0;
+const clampAv = n => (Number.isInteger(+n)&&+n>=0&&+n<10000)?+n:0;
 const face = (n,size) => services.avatarHtml?services.avatarHtml(clampAv(n),size):'';
 const svg = {
   cam:'<rect x="2" y="5" width="13" height="14" rx="3"/><path d="M15 10l7-4v12l-7-4"/>',

@@ -6,6 +6,43 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
+    // 管理者名單：只能在 Firebase 主控台新增（文件 ID＝使用者 UID），網站上無法修改
+    function isAdmin() { return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // 使用者回報：登入的人可以送出，只看得到自己的；管理者可以看全部、改處理狀態
+    match /reports/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'area', 'impact', 'text', 'diag', 'mail', 'status', 'created'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.area is string && request.resource.data.area.size() <= 20
+        && request.resource.data.impact is string && request.resource.data.impact.size() <= 20
+        && request.resource.data.text is string && request.resource.data.text.size() >= 5 && request.resource.data.text.size() <= 1000
+        && request.resource.data.diag is string && request.resource.data.diag.size() <= 200
+        && (request.resource.data.mail == '' || request.resource.data.mail == request.auth.token.email)
+        && request.resource.data.status == 'open'
+        && request.resource.data.created == request.time;
+      allow read, delete: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['open', 'done'];
+    }
+
+    // 程式錯誤：不記錄是誰，只有管理者看得到
+    match /errors/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['msg', 'at', 'page', 'ver', 'app', 'created'])
+        && request.resource.data.msg is string && request.resource.data.msg.size() <= 160
+        && request.resource.data.at is string && request.resource.data.at.size() <= 60
+        && request.resource.data.page is string && request.resource.data.page.size() <= 20
+        && request.resource.data.ver is string && request.resource.data.ver.size() <= 10
+        && request.resource.data.app is bool
+        && request.resource.data.created == request.time;
+      allow read, delete: if isAdmin();
+    }
+
     // 小組共用專案：只有成員能讀寫；拿到邀請碼的人可以把「自己」加進成員
     match /teams/{tid} {
       function signedIn() { return request.auth != null; }
