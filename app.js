@@ -858,6 +858,37 @@ function statsPage() {
   const r = parseHash().parts[0] || 'today';   // 只送頁面種類，例如 /article，不送文獻編號或邀請碼
   try { STATS.mod.logEvent(STATS.an, 'page_view', { page_title: r, page_location: location.origin + location.pathname + r, page_path: '/' + r }); } catch {}
 }
+/* Google 登入：整頁前往 Google，選好帳號再回到本站（不開新視窗，安裝版 App 也能用）。
+   state 與 nonce 只存在這個瀏覽器，用來確認回來的登入是自己剛剛發起的 */
+const GOOGLE_CLIENT = '39621785704-cafgaal1usepc2jhh60ulndeoif9rduo.apps.googleusercontent.com';
+const GKEY = 'ls-glogin';
+const rnd = () => [...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join('');
+function googleGo() {
+  const p = { state: rnd(), nonce: rnd(), back: location.hash, t: Date.now() };
+  localStorage.setItem(GKEY, JSON.stringify(p));
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: GOOGLE_CLIENT, redirect_uri: location.origin + location.pathname, response_type: 'id_token', scope: 'openid email profile', prompt: 'select_account', state: p.state, nonce: p.nonce }));
+}
+let gBack = null;
+function catchGoogle() {
+  if (!/^#(.*&)?(id_token|error)=/.test(location.hash) || !/[#&]state=/.test(location.hash)) return;
+  const h = new URLSearchParams(location.hash.slice(1)); let p = null; try { p = JSON.parse(localStorage.getItem(GKEY)); } catch {}
+  localStorage.removeItem(GKEY);
+  history.replaceState(null, '', location.pathname + ((p && /^#\//.test(p.back) && p.back) || '#/'));   // 立刻把登入憑證從網址拿掉
+  if (!p || h.get('state') !== p.state || Date.now() - p.t > 6e5) { gBack = { err: '登入沒有完成，請再按一次。' }; return; }
+  if (h.get('error')) { gBack = { err: h.get('error') === 'access_denied' ? '已取消登入' : '登入沒有完成，請再按一次。' }; return; }
+  try {
+    const b = JSON.parse(atob(h.get('id_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (b.nonce !== p.nonce || b.aud !== GOOGLE_CLIENT) throw new Error('nonce');
+    gBack = { token: h.get('id_token') };
+  } catch { gBack = { err: '登入沒有完成，請再按一次。' }; }
+}
+async function finishGoogle() {
+  const g = gBack; gBack = null; if (!g) return;
+  if (g.err) return toast(g.err);
+  const { A, auth } = AUTH.fb;
+  try { await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(g.token)); toast('歡迎，' + me().name); }
+  catch (e) { console.error(e.code || e.message); toast(e.code === 'auth/network-request-failed' ? authMsg(e) : '登入沒有完成，請再按一次。'); }
+}
 async function initAuth() {
   if (!AUTH.enabled) { AUTH.ready = true; return; }
   try {
@@ -868,6 +899,7 @@ async function initAuth() {
     if (!mock) { STATS.boot = () => initStats(fa, base); STATS.boot(); }
     AUTH.fb = { auth: A.getAuth(fa), db: F.getFirestore(fa), A, F };
     A.getRedirectResult(AUTH.fb.auth).catch(e => toast(authMsg(e)));
+    finishGoogle();
     A.onAuthStateChanged(AUTH.fb.auth, async u => {
       AUTH.user = u; AUTH.ready = true;
       if (u) { try { await pullCloud(); } catch (e) { console.error(e); toast('雲端同步失敗：' + authMsg(e)); } teamAfterLogin(); }
@@ -936,6 +968,8 @@ function warmLogin() {
 }
 let gTry = 0, gBlocked = 0;
 async function googleLogin(btn) {
+  if (location.origin + location.pathname === PUBLIC_URL) { if (btn) { btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 6000); } const w = $('#authWait'); if (w) w.textContent = '正在前往登入畫面…'; return googleGo(); }
+  // 其他網址（例如本機測試）沿用彈出視窗
   const { A, auth } = AUTH.fb; const pv = new A.GoogleAuthProvider(); pv.setCustomParameters({ prompt: 'select_account' });
   const n = ++gTry; const set = (id, t) => { const el = $(id); if (el) el.textContent = t; };
   set('#authErr', ''); set('#authWait', '請在新開的視窗完成登入。沒看到的話，請看看視窗是不是在後面，或再按一次。');
@@ -953,7 +987,7 @@ async function googleLogin(btn) {
 }
 function authSheet(mode = 'login') {
   if (!AUTH.enabled) { go('#/account'); return; }
-  warmLogin(); ui.authMode = mode; ui.pickAv = ui.pickAv ?? S.profile.avatar ?? 0;
+  if (location.origin + location.pathname !== PUBLIC_URL) warmLogin(); ui.authMode = mode; ui.pickAv = ui.pickAv ?? S.profile.avatar ?? 0;
   const reg = mode === 'register';
   openSheet(`<h3>${reg ? '建立帳號' : '登入 LitSpace'}</h3><p class="lead">登入後，收藏、筆記與閱讀進度會存在雲端，換電腦也看得到。</p>
     <button class="btn google" data-action="google">${'<svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h6a5.1 5.1 0 0 1-2.2 3.4v2.8h3.6c2-1.9 3.2-4.7 3.2-8.2z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.9A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 10z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4z"/></svg>'}使用 Google 帳號${reg ? '註冊' : '登入'}</button>
@@ -1739,7 +1773,7 @@ function extResultsHtml0() {
   if (ext.err) return `<div class="empty">${icon('info')}<h4>搜尋失敗</h4><p>${esc(ext.err)}</p></div>`;
   if (!ext.results) return `<div class="empty">${icon('globe')}<h4>搜尋學術資料庫</h4><p>輸入中文或英文關鍵字後按搜尋，結果可一鍵加入書庫。</p><div class="suggest" style="justify-content:center">${['ESG disclosure', 'generative AI adoption', 'AI agent', 'supply chain resilience', 'fintech'].map(t => `<button class="pill" data-action="ext-term" data-v="${t}">${t}</button>`).join('')}</div></div>`;
   if (!ext.results.length) return '<div class="empty"><h4>沒有結果</h4><p>換個關鍵字試試。</p></div>';
-  return `${ext.alt ? '' : `<p class="result-info">OpenAlex 找到 ${(ext.total || ext.results.length).toLocaleString()} 篇，顯示前 ${ext.results.length} 篇</p>`}<div class="list">${ext.results.map((a, i) => extItem(a, i)).join('')}</div>`;
+  return `${ext.alt ? '' : `<p class="result-info">OpenAlex 找到 ${(ext.total || ext.results.length).toLocaleString()} 篇${ext.st && ext.st.bi ? '' : `，顯示前 ${ext.results.length} 篇`}</p>`}<div class="list">${ext.results.map((a, i) => extItem(a, i)).join('')}</div>${extPager()}`;
 }
 function findExisting(a) {
   const d = doiKey(a), title=textKey(a.t);
@@ -1796,13 +1830,14 @@ function fromCrossRef(m) {
 }
 /* OpenAlex 太忙（例如 503）時的備援：先用 CrossRef 找論文，再用 DOI 向 OpenAlex 補摘要、免費全文並套用篩選 */
 const CR_TYPES = { journal: 'journal-article', conf: 'proceedings-article', review: 'journal-article', chapter: 'book-chapter', thesis: 'dissertation', preprint: 'posted-content' };
-async function crossSearch(q, { cr = [], oa = '', strict = false, journal = '', rows = 40 } = {}) {
+async function crossSearch(q, { cr = [], oa = '', strict = false, journal = '', rows = 40, offset = 0, info = {} } = {}) {
   const p = new URLSearchParams({ 'query.bibliographic': q, rows: String(rows), select: 'DOI,title,author,issued,container-title,publisher,volume,issue,page,abstract,is-referenced-by-count,URL' });
-  if (cr.length) p.set('filter', cr.join(',')); if (journal) p.set('query.container-title', journal);
+  if (offset) p.set('offset', String(offset)); if (cr.length) p.set('filter', cr.join(',')); if (journal) p.set('query.container-title', journal);
   const get = () => fetch('https://api.crossref.org/works?' + p, { signal: AbortSignal.timeout(25000) });
   let r = await get(); if (r.status === 429 || r.status >= 500) { await new Promise(f => setTimeout(f, 1500)); r = await get(); }
   if (!r.ok) throw new Error('CrossRef ' + r.status);
-  const ms = ((await r.json()).message.items || []).filter(m => m.DOI && m.title && m.title[0]);
+  const raw = (await r.json()).message.items || []; info.end = raw.length < rows;
+  const ms = raw.filter(m => m.DOI && m.title && m.title[0]);
   const ds = ms.map(m => m.DOI.toLowerCase()).filter(d => !/[,|\s]/.test(d)); if (!ds.length) return [];
   try {
     const o = await fetch('https://api.openalex.org/works?' + new URLSearchParams({ filter: 'doi:' + ds.join('|') + (oa ? ',' + oa : ''), 'per-page': '100' }), { signal: AbortSignal.timeout(15000) });
@@ -1811,13 +1846,14 @@ async function crossSearch(q, { cr = [], oa = '', strict = false, journal = '', 
     return ds.map(d => by[d]).filter(Boolean);
   } catch (e) { if (strict) throw e; return ms.map(m => ({ ...fromCrossRef(m), cite: m['is-referenced-by-count'] || 0 })); }
 }
-async function extCrossSearch(q) {
+async function extCrossSearch(q, offset, info) {
   const y0 = parseInt(ext.from, 10), y1 = parseInt(ext.to, 10), lo = y0 && y1 ? Math.min(y0, y1) : y0, hi = y0 && y1 ? Math.max(y0, y1) : y1;
   const cr = []; if (lo) cr.push('from-pub-date:' + lo); if (hi) cr.push('until-pub-date:' + hi); if (CR_TYPES[ext.type]) cr.push('type:' + CR_TYPES[ext.type]);
-  let list = await crossSearch(q, { cr, oa: extFilters(true), journal: ext.jid ? ext.jname : '', strict: !!(ext.jid || ext.oa || +ext.cite || ext.type === 'review'), rows: ext.jid || ext.oa || +ext.cite || ext.method || ext.type === 'review' || ext.sort !== 'relevance' ? 100 : 40 });
+  const rows = ext.jid || ext.oa || +ext.cite || ext.method || ext.type === 'review' || ext.sort !== 'relevance' ? 100 : 40; info.next = offset + rows;
+  let list = await crossSearch(q, { offset, info, rows, cr, oa: extFilters(true), journal: ext.jid ? ext.jname : '', strict: !!(ext.jid || ext.oa || +ext.cite || ext.type === 'review') });
   if (ext.method && EXT_METHODS[ext.method]) { const re = new RegExp('\\b(' + EXT_METHODS[ext.method][1] + ')', 'i'); list = list.filter(a => re.test(a.t + ' ' + (a.en || ''))); }
   if (ext.sort === 'cited') list.sort((a, b) => (b.cite || 0) - (a.cite || 0)); if (ext.sort === 'new') list.sort((a, b) => (b.y || 0) - (a.y || 0));
-  return list.slice(0, 25);
+  return list;
 }
 async function runOpenAlex() {
   let q = ext.q.trim(); if (!q) return;
@@ -1826,20 +1862,52 @@ async function runOpenAlex() {
   ext.trFail = false;
   if (/[一-鿿]/.test(q)) { try { const en = await trToEn(q); if (en && !/[一-鿿]/.test(en)) { ext.qZh = q; ext.qEn = en; q = en; } else ext.trFail = true; } catch { ext.trFail = true; } }
   if (run !== ext.run) return;
-  const params = new URLSearchParams({ search: q, 'per-page': '25' });
-  const flt = extFilters(); if (flt) params.set('filter', flt);
-  if (ext.sort === 'cited') params.set('sort', 'cited_by_count:desc'); if (ext.sort === 'new') params.set('sort', 'publication_date:desc');
-  let list = null, total = 0, alt = false, err = '';
-  try { const r = await fetch('https://api.openalex.org/works?' + params); if (!r.ok) throw new Error('OpenAlex 回應 ' + r.status); const d = await r.json(); total = d.meta && d.meta.count; list = d.results.map(fromOpenAlex); }
-  catch (e) {
-    console.warn('openalex', e.message);
-    try { list = await extCrossSearch(q); total = list.length; alt = true; }
-    catch (e2) { console.warn('crossref', e2.message); err = navigator.onLine === false ? '目前沒有網路連線，請連上網路後再試。' : '論文資料庫目前太忙，暫時無法搜尋。請過幾分鐘再試一次。'; }
-  }
-  if (list) { list.forEach(a => { a.cat = guessCat(a.t + ' ' + (a.en || '')); }); await enrich(list); }
-  if (run !== ext.run) return;
-  if (list) { ext.results = list; ext.total = total; ext.alt = alt; } ext.err = err;
+  const st = { q, page: 0, off: 0, pool: [], seen: new Set(), batches: [], bi: 0, end: false, total: 0, alt: false };
+  const r = await extNextBatch(st); if (run !== ext.run) return;
+  if (r.list) { st.batches = [r.list]; ext.st = st; ext.results = r.list; ext.total = st.total; ext.alt = st.alt; } ext.err = r.err;
   ext.loading = false; updateExt();
+}
+/* 取下一批 25 篇：跳過這次搜尋已經顯示過的論文（同 DOI 或同標題） */
+async function extNextBatch(st) {
+  let list = [], err = '';
+  const isNew = a => { const ks = [a.doi && 'd:' + a.doi.toLowerCase(), 't:' + a.t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')].filter(k => k && k !== 't:'); if (ks.some(k => st.seen.has(k))) return false; ks.forEach(k => st.seen.add(k)); return true; };
+  if (st.pool.length) list = st.pool.splice(0, 25);
+  else for (let t = 0; t < 3 && !list.length && !st.end; t++) {
+    try {
+      const params = new URLSearchParams({ search: st.q, 'per-page': '25', page: String(st.page + 1) });
+      const flt = extFilters(); if (flt) params.set('filter', flt);
+      if (ext.sort === 'cited') params.set('sort', 'cited_by_count:desc'); if (ext.sort === 'new') params.set('sort', 'publication_date:desc');
+      const r = await fetch('https://api.openalex.org/works?' + params); if (!r.ok) throw new Error('OpenAlex 回應 ' + r.status);
+      const d = await r.json(); st.page++; st.alt = false; st.total = (d.meta && d.meta.count) || 0; st.end = st.page * 25 >= Math.min(st.total, 10000);
+      list = d.results.map(fromOpenAlex).filter(isNew);
+    } catch (e) {
+      console.warn('openalex', e.message);
+      try { const info = {}; const all = (await extCrossSearch(st.q, st.off, info)).filter(isNew); st.off = info.next; st.end = info.end || st.off > 9000; st.alt = true; list = all.slice(0, 25); st.pool = all.slice(25); }
+      catch (e2) { console.warn('crossref', e2.message); err = navigator.onLine === false ? '目前沒有網路連線，請連上網路後再試。' : '論文資料庫目前太忙，暫時無法搜尋。請過幾分鐘再試一次。'; break; }
+    }
+  }
+  if (err) return { list: null, err };
+  list.forEach(a => { a.cat = guessCat(a.t + ' ' + (a.en || '')); }); await enrich(list);
+  return { list, err: '' };
+}
+function extShowBatch(n) {
+  const st = ext.st; st.bi = n; ext.results = st.batches[n]; updateExt();
+  const el = $('#extResults'); if (el) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - 80) });
+}
+async function extMore() {
+  const st = ext.st; if (!st || ext.more) return;
+  if (st.batches[st.bi + 1]) return extShowBatch(st.bi + 1);
+  const run = ext.run; ext.more = true; updateExt();
+  const r = await extNextBatch(st); ext.more = false;
+  if (run !== ext.run) return updateExt();
+  if (r.err) { updateExt(); return toast(r.err); }
+  if (!r.list.length) { st.end = true; st.pool = []; updateExt(); return toast('沒有更多結果了'); }
+  st.batches.push(r.list); ext.alt = st.alt; ext.total = st.total; extShowBatch(st.batches.length - 1);
+}
+function extPager() {
+  const st = ext.st; if (!st || !st.batches.length) return '';
+  const next = st.batches[st.bi + 1] || st.pool.length || !st.end;
+  return `<div class="ext-pager">${st.bi ? `<button class="btn soft" data-action="ext-prev" ${ext.more ? 'disabled' : ''}>${icon('back')}上一批</button>` : ''}${next ? `<button class="btn" data-action="ext-more" ${ext.more ? 'disabled' : ''}>${icon('refresh')}${ext.more ? '正在找其他論文…' : '換一批'}</button>` : '<span class="muted">沒有更多結果了</span>'}</div><p class="small muted ext-pg-note">換一批會顯示還沒出現過的論文。</p>`;
 }
 function extractId(s) {
   s = s.trim();
@@ -3564,6 +3632,8 @@ document.addEventListener('click', ev => {
     case 'ext-reset': Object.assign(ext, { from: '2020', to: '', jid: '', jname: '', jn: '', method: '', type: '', cite: '', oa: false }); render(); if (ext.q) runOpenAlex(); break;
     case 'ext-term': ext.q = v; ui.q = v; render(); runOpenAlex(); break;
     case 'scope': ev.preventDefault(); ui.scope = v; if (v === 'world' && ui.q.trim() && ext.q !== ui.q.trim()) { ext.q = ui.q.trim(); ext.results = null; setTimeout(runOpenAlex, 0); } if (location.hash.split('?')[0] !== '#/search') go('#/search'); else render(); break;
+    case 'ext-more': extMore(); break;
+    case 'ext-prev': if (ext.st && ext.st.bi) extShowBatch(ext.st.bi - 1); break;
     case 'ext-add': { const n = addCustom(ext.results[+v]); if (n) { updateExt(); renderNav(); } break; }
     case 'preview-add': { const n = addCustom(ext.preview); if (n) go('#/article/' + n.id); break; }
     case 'ins-cat': go('#/category/' + v); break;
@@ -3718,7 +3788,7 @@ window.LitMeet?.init({
 });
 (async () => {
   const seen = localStorage.getItem('ls-ver'); UPD.fresh = seen !== APP_VER && !!(seen || localStorage.getItem(GUEST)); localStorage.setItem('ls-ver', APP_VER);
-  catchUnlock(); loadState(); applyTheme(); applyRdp();
+  catchGoogle(); catchUnlock(); loadState(); applyTheme(); applyRdp();
   await Promise.all([loadLegacy(), setVault(S.vk)]);
   rebuildIndex(); initAuth();
   // 上次有開文獻庫的裝置：等登入狀態確認後再畫，避免先閃一下搜尋頁

@@ -1354,3 +1354,5 @@ textarea.draft { min-height:42vh; font-size:14px }
 
 @media (max-width: 734px) { .tb-find { flex: 1; width: auto; } }
 .tb-cn { font: inherit; }
+.ext-pager{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:26px 0 8px}
+.ext-pg-note{text-align:center;margin:0 0 8px}
