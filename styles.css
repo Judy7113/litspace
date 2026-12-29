@@ -967,6 +967,7 @@ details.guide[open] summary::after { transform: rotate(90deg); }
 .xf-clear { border: 0; background: none; color: var(--accent); font-size: 13px; padding: 2px 4px; cursor: pointer; }
 .xf-sort { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
 .xf-sort select { border: 0; background: var(--surface-2); border-radius: 8px; height: 30px; padding: 0 8px; font: inherit; color: var(--text); cursor: pointer; }
+.xf-head { flex-wrap: wrap; } .xf-head > * { white-space: nowrap; flex: none; }
 .xf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; }
 .xf-f { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .xf-f > span { font-size: 12px; color: var(--text-3); font-weight: 500; }
@@ -990,7 +991,7 @@ select.xf-in { cursor: pointer; appearance: none; -webkit-appearance: none; padd
 .xf-tg.on i { background: var(--accent); }
 .xf-tg.on i::after { transform: translateX(12px); }
 .xf-note { margin: 12px 0 0; font-size: 12px; color: var(--text-3); line-height: 1.6; }
-@media (max-width: 560px) { .xf-grid { grid-template-columns: 1fr 1fr; } .xf-sort { font-size: 12px; } }
+@media (max-width: 560px) { .xf-grid { grid-template-columns: 1fr 1fr; } .xf-f:first-child { grid-column: 1 / -1; } .xf-sort { font-size: 12px; } }
 
 /* Discover and research workspace */
 :root:not(.dark) { --text:#191d29; --text-2:#565e70; --text-3:#677085; --accent:#2c56d2; --side-bg:#f7f8fb; --line:#e5e9f0; --accent-soft:#eaf0ff; --ok:#11663e; }
