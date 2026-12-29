@@ -2108,7 +2108,7 @@ function projList(pid, all) {
 function pageProjects() {
   let h = `<div class="page-head"><div><div class="eyebrow">整理</div><h2>專案</h2></div><div class="hstack"><button class="btn" data-meet="open">${icon('video')}會議</button><button class="btn" data-action="pj-new">${icon('plus')}新增專案</button></div></div>
   <p class="muted" style="margin:-6px 0 18px">把為同一篇論文、報告或計畫找的參考文獻放在一起，用資料夾分類，一鍵輸出 APA 參考文獻。</p>
-  <form class="pj-join" data-form="pj-join">${icon('user')}<div class="pj-join-t"><b>加入組員的專案</b><small>把組員傳給你的邀請連結貼上來，就能直接加入${AUTH.user ? '' : '（需要先登入）'}</small></div><input class="field" name="link" placeholder="貼上邀請連結，例如 https://judy7113.github.io/litspace/#/join/…" autocomplete="off"><button class="btn" type="submit">加入</button></form>`;
+  <form class="pj-join" data-form="pj-join">${icon('user')}<div class="pj-join-t"><b>加入組員的專案</b><small>把組員傳給你的邀請連結貼上來，就能直接加入${AUTH.user ? '' : '（需要先登入）'}</small></div><input class="field" name="link" placeholder="貼上邀請連結，例如 https://litspace.app/#/join/…" autocomplete="off"><button class="btn" type="submit">加入</button></form>`;
   if (!allProj().length) return ['專案', h + `<div class="empty">${icon('folder')}<h4>還沒有專案</h4><p>例如建立「碩士論文第二章」「ESG 期末報告」，再把書庫裡的文獻或電腦裡的 PDF 放進去。</p><p class="mt"><button class="btn" data-action="pj-new">${icon('plus')}建立第一個專案</button></p></div>`];
   h += `<div class="pj-grid">${allProj().sort((a, b) => b.updated - a.updated).map(p => {
     const arts = projList(p.id, true); const nPdf = arts.filter(a => hasPdf(a.id)).length;
@@ -2285,7 +2285,7 @@ async function teamFetchPdf(aid) {
 }
 const randCode = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
 // 分享出去的連結一律用正式網址；在本機預覽（localhost）裡複製也一樣，才不會傳出別人打不開的連結
-const PUBLIC_URL = 'https://judy7113.github.io/litspace/';
+const PUBLIC_URL = 'https://litspace.app/';
 const siteUrl = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === 'file:' ? PUBLIC_URL : location.origin + location.pathname;
 const inviteUrl = p => `${siteUrl()}#/join/${p.id}/${p.code}`;
 async function teamCreateFrom(pid) {
@@ -3018,10 +3018,36 @@ function pageVersion() {
     <p class="notice mt">${icon('info')}<span>裝在桌面或手機的 App 也會跟著更新，不用重新安裝。</span></p>`];
 }
 /* 畫面下方的提醒卡：有新版本 → 剛更新完 */
+/* ================= 從舊網址搬書庫 =================
+   瀏覽器的資料跟著網址走，新網址讀不到。按下按鈕後開啟舊網址的搬家頁，由它把資料直接傳回這個視窗，不經過伺服器 */
+const OLD_ORIGIN = 'https://judy7113.github.io', OLD_MOVE = OLD_ORIGIN + '/litsearch/move.html';
+const MOVE = { on: location.origin + '/' === PUBLIC_URL && Date.now() < Date.UTC(2027, 5, 30), direct: !document.referrer, win: null, n: 0, bad: 0 };
+const moveAsk = () => MOVE.on && MOVE.direct && !localStorage.getItem('ls-moved') && !AUTH.user && !Object.keys(S.lib).length && !S.custom.length;
+function moveStart() {
+  MOVE.n = MOVE.bad = 0; MOVE.win = window.open(OLD_MOVE, 'lsmove', 'width=480,height=420');
+  if (!MOVE.win) toast('瀏覽器擋住了視窗，請允許後再按一次');
+}
+window.addEventListener('message', async ev => {
+  if (ev.origin !== OLD_ORIGIN || !MOVE.win || ev.source !== MOVE.win || !ev.data || ev.data.app !== 'ls-move') return;
+  const d = ev.data; let ok = true;
+  try {
+    if (d.k === 'state') {
+      for (const k in d.ls || {}) if (/^(litsearch-u-|ls-(lang|year|tbv|trto|noga)$)/.test(k) && localStorage.getItem(k) == null) localStorage.setItem(k, String(d.ls[k]));
+      const st = d.guest ? JSON.parse(d.guest) : null; if (st && typeof st === 'object') { mergeState(S, st); for (const w of Array.isArray(st.watches) ? st.watches : []) if (w && w.f && typeof w.q === 'string' && !watches().some(x => watchKey(x.q, x.f) === watchKey(w.q, w.f))) watches().push(w); if (st.profile && !S.profile.name) S.profile = { ...S.profile, ...st.profile }; }
+      saveState(); rebuildIndex(); render();
+    } else if (d.k === 'pdf' && d.blob instanceof Blob) {
+      const id = String(d.id); if (!await DB.get('pdf', id)) await DB.put('pdf', id, d.blob);
+      if (d.meta && !S.pdfs[id]) S.pdfs[id] = d.meta; saveState(true); MOVE.n++;
+    } else if (d.k === 'legacy') { await (await caches.open('ls-legacy')).put(new URL('data.js', PUBLIC_URL).href, new Response(String(d.text))); await loadLegacy(); adoptLegacy(); }
+    else if (d.k === 'done') { MOVE.win = null; if (!MOVE.bad) localStorage.setItem('ls-moved', '1'); rebuildIndex(); render(); noticeCard(); toast(MOVE.bad ? '有些檔案沒有搬成功，請再試一次' : '舊書庫已經搬過來了'); }
+  } catch (e) { console.warn('move', e); ok = false; MOVE.bad++; }
+  if (ev.source) ev.source.postMessage({ app: 'ls-move', ack: d.i, ok }, OLD_ORIGIN);
+});
 function noticeCard() {
   let el = $('#noticeCard'); const busy = inCall() || !$('#reader').hidden;
   const html = busy ? '' : UPD.next && UPD.tell && !UPD.later ? '<b>LitSpace 有新版本</b><p>更新只要幾秒，書庫和筆記都會保留。</p><div class="hstack"><button class="btn" data-action="upd-now">立即更新</button><button class="btn soft" data-action="upd-later">稍後</button></div>'
-    : UPD.fresh ? `<b>已更新到 LitSpace ${APP_VER}</b><p>${RELEASES[0].n}</p><div class="hstack"><button class="btn" data-action="upd-seen" data-v="go">看新功能</button><button class="btn soft" data-action="upd-seen">知道了</button></div>` : '';
+    : UPD.fresh ? `<b>已更新到 LitSpace ${APP_VER}</b><p>${RELEASES[0].n}</p><div class="hstack"><button class="btn" data-action="upd-seen" data-v="go">看新功能</button><button class="btn soft" data-action="upd-seen">知道了</button></div>`
+    : moveAsk() ? '<b>網站換新網址了</b><p>有帳號的話，重新登入就能看到書庫。沒有登入過，可以把這個瀏覽器裡的舊書庫搬過來。</p><div class="hstack"><button class="btn" data-action="move-old">搬過來</button><button class="btn soft" data-action="move-no">不用了</button></div>' : '';
   if (!html) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('aside'); el.id = 'noticeCard'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '提醒'); document.body.appendChild(el); }
   if (el._h !== html) { el._h = html; el.innerHTML = html; }
@@ -3516,6 +3542,7 @@ function backupSheet() {
   <div class="opt-list">
     <button class="opt" data-action="backup">${icon('download')}<div><b>下載備份檔</b><small>litspace-backup-${today()}.json</small></div></button>
     <label class="opt" style="cursor:pointer">${icon('upload')}<div><b>從備份檔還原</b><small>會與目前資料合併，相同文獻以備份檔為準</small></div><input type="file" accept="application/json,.json" data-input="restore" hidden></label>
+    ${MOVE.on ? `<button class="opt" data-action="move-old">${icon('book')}<div><b>從舊網址搬過來</b><small>搬收藏、筆記、專案和存在這個瀏覽器的檔案</small></div></button>` : ''}
   </div>`);
 }
 function citeSheet(a) {
@@ -3772,6 +3799,8 @@ document.addEventListener('click', ev => {
     case 'libTag': ui.libTag = v || null; render(); break;
     case 'open-export': exportSheet(); break;
     case 'open-backup': backupSheet(); break;
+    case 'move-old': moveStart(); break;
+    case 'move-no': localStorage.setItem('ls-moved', '1'); noticeCard(); break;
     case 'exp-scope': ui.expScope = v; t.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); break;
     case 'export': closeSheet(); exportList(ui.expScope === 'all' ? ALL.slice().sort(byScore) : Object.entries(S.lib).filter(([i, e]) => e.saved && BYID.get(i)).map(([i]) => BYID.get(i)), v); break;
     case 'backup': download(`litspace-backup-${today()}.json`, JSON.stringify({ app: 'LitSpace', exportedAt: new Date().toISOString(), lib: S.lib, custom: S.custom, history: S.history, proj: S.proj, tbl: S.tbl || {}, watches: watches() }, null, 2), 'application/json'); closeSheet(); break;
