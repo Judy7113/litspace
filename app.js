@@ -2595,7 +2595,7 @@ function acctMenu(anchor) {
     ${row('rd-look', 'read', '閱讀外觀')}
     ${row('menu-lang', 'globe', '語言')}
     ${row('menu-help', 'help', '說明', '', '<span class="mp-chev">›</span>')}
-    ${row('menu-go', 'refresh', '版本更新', '#/version', UPD.next ? '<span class="mp-dot" aria-label="有新版本"></span>' : '')}
+    ${row('menu-go', 'refresh', '版本更新', '#/version', UPD.next && UPD.tell ? '<span class="mp-dot" aria-label="有新版本"></span>' : '')}
     ${row('menu-go', 'chat', '回報問題', '#/report')}
     ${AUTH.admin ? row('menu-go', 'chart', '管理後台', '#/admin') : ''}
     ${isStandalone() ? '' : `<hr>${row('menu-install', 'download', '取得 App（安裝到桌面或手機）')}`}
@@ -2840,15 +2840,16 @@ const RELEASES = [
   { v: '1.0', d: '2026-12-26', n: 'LitSpace 首發版', x: ['搜尋學術資料庫，收藏並整理自己的書庫', '閱讀 PDF、中英對照翻譯、畫重點和引用', '建立專案、文獻整理表，和組員共用', '視訊會議與螢幕分享'] },
 ];
 const APP_VER = RELEASES[0].v;
-const UPD = { next: 0, later: false, busy: false, fresh: false };
+// 小更新不打擾使用者：只有 sw.js 的 NOTICE 跟著 RELEASES 換新版號時才跳提醒卡
+const UPD = { next: 0, tell: false, later: false, busy: false, fresh: false };
 const autoUpd = () => localStorage.getItem('ls-autoupd') !== '0';
 const inCall = () => { const c = $('#lsCall'); return !!c && !c.hidden; };
 async function checkUpdate(manual) {
   if (UPD.busy) return; if (!navigator.onLine) { if (manual) toast('目前離線，連上網路後再檢查'); return; }
   UPD.busy = true;
   try {
-    const r = await fetch('sw.js?v=check', { cache: 'no-store' }); const m = /litsearch-v(\d+)/.exec(await r.text()); if (!r.ok || !m) throw new Error('HTTP ' + r.status);
-    localStorage.setItem('ls-updt', Date.now()); UPD.next = BUILD && +m[1] > BUILD ? +m[1] : 0; if (manual) UPD.later = false;
+    const r = await fetch('sw.js?v=check', { cache: 'no-store' }); const src = await r.text(); const m = /litsearch-v(\d+)/.exec(src); const nv = /NOTICE = '([\d.]+)'/.exec(src); if (!r.ok || !m) throw new Error('HTTP ' + r.status);
+    localStorage.setItem('ls-updt', Date.now()); UPD.next = BUILD && +m[1] > BUILD ? +m[1] : 0; UPD.tell = !!nv && nv[1] !== APP_VER; if (manual) UPD.later = false;
     if (manual) toast(UPD.next ? '有新版本可以更新' : '已經是最新版');
   } catch (e) { if (manual) toast('檢查失敗，請稍後再試'); }
   UPD.busy = false; noticeCard(); if (parseHash().parts[0] === 'version') render();
@@ -2872,7 +2873,7 @@ function pageVersion() {
 /* 畫面下方的提醒卡：有新版本 → 剛更新完 */
 function noticeCard() {
   let el = $('#noticeCard'); const busy = inCall() || !$('#reader').hidden;
-  const html = busy ? '' : UPD.next && !UPD.later ? '<b>LitSpace 有新版本</b><p>更新只要幾秒，書庫和筆記都會保留。</p><div class="hstack"><button class="btn" data-action="upd-now">立即更新</button><button class="btn soft" data-action="upd-later">稍後</button></div>'
+  const html = busy ? '' : UPD.next && UPD.tell && !UPD.later ? '<b>LitSpace 有新版本</b><p>更新只要幾秒，書庫和筆記都會保留。</p><div class="hstack"><button class="btn" data-action="upd-now">立即更新</button><button class="btn soft" data-action="upd-later">稍後</button></div>'
     : UPD.fresh ? `<b>已更新到 LitSpace ${APP_VER}</b><p>${RELEASES[0].n}</p><div class="hstack"><button class="btn" data-action="upd-seen" data-v="go">看新功能</button><button class="btn soft" data-action="upd-seen">知道了</button></div>` : '';
   if (!html) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('aside'); el.id = 'noticeCard'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '提醒'); document.body.appendChild(el); }
