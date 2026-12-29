@@ -1,5 +1,5 @@
 // LitSpace 離線快取：網站本體先用快取、背景更新；外部服務（翻譯、OpenAlex、出版社）不快取
-const VER = 'litsearch-v92';
+const VER = 'litsearch-v93';
 const NOTICE = '1.1';   // 想通知使用者時，才和 app.js 的 RELEASES 一起換版號
 const SHELL = ['./', 'index.html', 'styles.css', 'meeting.css', 'meeting.js', 'vendor/peerjs.min.js', 'app.js', 'weekly.js', 'vault-m.json', 'firebase-config.js',
   'artwork/litspace-mark.png', 'artwork/litspace-word.png', 'artwork/litspace-hero.webp', 'artwork/topic-agent.svg', 'artwork/topic-genai.svg', 'artwork/topic-theory.svg', 'artwork/topic-decision.svg', 'artwork/topic-ethics.svg', 'artwork/topic-token.svg',

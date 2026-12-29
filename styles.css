@@ -610,6 +610,10 @@ button.link { color: var(--accent); font-size: inherit; }
 .item-why { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 12.5px; color: #8b5fc0; min-width: 0; }
 .item-why .i { width: 14px; height: 14px; flex: none; }
 .item-why span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#recs .item-why { align-items: flex-start; line-height: 1.5; }
+#recs .item-why .i { margin-top: 2px; }
+#recs .item-why span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+#recs .item-why b { font-weight: 500; }
 :root.dark .item-why { color: #c3a6ea; }
 .fy-empty { display: flex; align-items: center; gap: 16px; padding: 20px 22px; border-radius: var(--r); background: linear-gradient(135deg, color-mix(in srgb, #8b5fc0 10%, var(--mix)), color-mix(in srgb, #3d6fd1 8%, var(--mix))); margin-top: 12px; }
 .fy-empty > .i { width: 28px; height: 28px; color: #8b5fc0; }
