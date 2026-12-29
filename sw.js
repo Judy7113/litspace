@@ -1,5 +1,5 @@
 // LitSpace 離線快取：網站本體先用快取、背景更新；外部服務（翻譯、OpenAlex、出版社）不快取
-const VER = 'litsearch-v90';
+const VER = 'litsearch-v91';
 const SHELL = ['./', 'index.html', 'styles.css', 'meeting.css', 'meeting.js', 'vendor/peerjs.min.js', 'app.js', 'weekly.js', 'vault-m.json', 'firebase-config.js',
   'artwork/litspace-mark.png', 'artwork/litspace-word.png', 'artwork/litspace-hero.webp', 'artwork/topic-agent.svg', 'artwork/topic-genai.svg', 'artwork/topic-theory.svg', 'artwork/topic-decision.svg', 'artwork/topic-ethics.svg', 'artwork/topic-token.svg',
   ...Array.from({ length: 16 }, (_, i) => 'artwork/av/r' + i + '.webp'), ...Array.from({ length: 8 }, (_, i) => 'artwork/av/a' + i + '.webp'),

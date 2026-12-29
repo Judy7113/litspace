@@ -1117,7 +1117,7 @@ function render() {
   } catch (err) { console.error(err); title = '發生錯誤'; html = `<div class="empty">${icon('info')}<h4>頁面載入失敗</h4><p>${esc(err.message)}</p></div>`; }
   view.innerHTML = html;
   if (changed) { view.style.animation = 'none'; void view.offsetHeight; view.style.animation = ''; }
-  $('#topTitle').textContent = title; document.title = `${title} · LitSpace`;
+  $('#topTitle').textContent = title; document.title = /^#?\/?$/.test(location.hash) && LANG === 'zh' && !isApp() ? 'LitSpace｜找論文，依研究方向推薦文獻' : `${title} · LitSpace`;
   $('#backBtn').hidden = !back; $('#topbar').classList.toggle('force', back);
   hydrateIcons(); renderNav(); renderCmpBar();
   if (changed) window.scrollTo(0, scrollPos[h] || 0);
